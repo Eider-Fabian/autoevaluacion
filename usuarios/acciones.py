@@ -100,7 +100,7 @@ class Acciones:
             hazAut.hacer(usuario)
             self.proximasAcciones(usuario)
         elif accion == "6":
-            print(f"ok {usuario[0]}, hasta pronto!!")
+            print(f"ok {usuario[1]}, hasta pronto!!")
             return
         else:
             print("\nOpcion no valida")
