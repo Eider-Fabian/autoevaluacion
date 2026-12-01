@@ -73,34 +73,34 @@ class Acciones:
     def proximasAcciones(self, usuario):
         print("""
         Acciones disponibles:
-        - Registrar programa (registrar)
-        - Mostrar programas (mostrar)
-        - Agregar registro calificado (calificado)
-        - Ver vigencia y autoevaluacion (vigencia)
-        - Hacer autoevaluacion y asignar (autoevaluar)
-        - Salir (salir)
+        - Registrar programa (1)
+        - Mostrar programas (2)
+        - Agregar registro calificado (3)
+        - Ver vigencia y autoevaluacion (4)
+        - Hacer autoevaluacion y asignar (5)
+        - Salir (6)
         """)
         accion = input("¿Que quieres hacer?: ")
         hazEl = programas.acciones.Acciones()
         hazAut = autoevaluaciones.acciones.Acciones()
 
-        if accion == "registrar":
+        if accion == "1":
             hazEl.registrar(usuario)
             self.proximasAcciones(usuario)
-        elif accion == "mostrar":
+        elif accion == "2":
             hazEl.listar(usuario)
             self.proximasAcciones(usuario)
-        elif accion == "calificado":
+        elif accion == "3":
             hazEl.agregarRegistro(usuario)
             self.proximasAcciones(usuario)
-        elif accion == "vigencia":
+        elif accion == "4":
             hazEl.vigencia(usuario)
             self.proximasAcciones(usuario)
-        elif accion == "autoevaluar":
+        elif accion == "5":
             hazAut.hacer(usuario)
             self.proximasAcciones(usuario)
-        elif accion == "salir":
-            print(f"ok {usuario[1]}, hasta pronto!!")
+        elif accion == "6":
+            print(f"ok {usuario[0]}, hasta pronto!!")
             return
         else:
             print("\nOpcion no valida")
