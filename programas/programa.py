@@ -1,0 +1,77 @@
+import usuarios.conexion as conexion
+
+connect = conexion.conectar()
+database = connect[0]
+cursor = connect[1]
+
+class Programa:
+
+    def __init__(self, nombre, modalidad, idCentro):
+        self.nombre = nombre
+        self.modalidad = modalidad
+        self.idCentro = idCentro
+
+    def registrar(self):
+        # La direccion nacional se toma del centro
+        sql = """INSERT INTO programa (nombreProg, modalidadProg, idDireccion_FK, idCentro_FK)
+                 SELECT %s, %s, c.idDireccionNacional_FK, c.idCentro
+                 FROM centro c
+                 WHERE c.idCentro = %s"""
+
+        datos = (self.nombre, self.modalidad, self.idCentro)
+
+        try:
+            cursor.execute(sql, datos)
+            database.commit()
+            result = [cursor.rowcount, self]
+        except Exception as e:
+            print(e)
+            result = [0, self]
+
+        return result
+
+    def listar(self):
+        sql = """SELECT idPrograma, nombreProg, modalidadProg
+                 FROM programa
+                 WHERE idCentro_FK = %s"""
+
+        cursor.execute(sql, (self.idCentro,))
+        return cursor.fetchall()
+
+    def buscarPrograma(self, nombre):
+        sql = "SELECT idPrograma FROM programa WHERE nombreProg = %s AND idCentro_FK = %s"
+        cursor.execute(sql, (nombre, self.idCentro))
+        fila = cursor.fetchone()
+        return fila[0] if fila else None
+
+    def agregarRegistroCalificado(self, idPrograma, resolucion, fechaResolucion):
+        # El vencimiento es 7 años despues de la fecha de la resolucion
+        sql = """INSERT INTO registrocalificado
+                 (idPrograma_FK, numeroResolucionRC, fechaResolucionRC, fechaVencimientoRC)
+                 VALUES (%s, %s, %s, DATE_ADD(%s, INTERVAL 7 YEAR))"""
+
+        datos = (idPrograma, resolucion, fechaResolucion, fechaResolucion)
+
+        try:
+            cursor.execute(sql, datos)
+            database.commit()
+            return cursor.rowcount
+        except Exception as e:
+            print(e)
+            return 0
+
+    def estadoRegistros(self):
+        # La autoevaluacion se hace a los 30 meses (2 años y medio) de la resolucion
+        sql = """SELECT p.nombreProg, rc.numeroResolucionRC, rc.fechaResolucionRC,
+                        rc.fechaVencimientoRC,
+                        DATE_ADD(rc.fechaResolucionRC, INTERVAL 30 MONTH) AS fechaAutoevaluacion
+                 FROM registrocalificado rc
+                 INNER JOIN programa p ON p.idPrograma = rc.idPrograma_FK
+                 WHERE p.idCentro_FK = %s
+                   AND rc.fechaResolucionRC = (SELECT MAX(r2.fechaResolucionRC)
+                                               FROM registrocalificado r2
+                                               WHERE r2.idPrograma_FK = rc.idPrograma_FK)
+                 ORDER BY p.nombreProg"""
+
+        cursor.execute(sql, (self.idCentro,))
+        return cursor.fetchall()
