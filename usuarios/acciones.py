@@ -6,6 +6,21 @@ import autoevaluaciones.acciones
 
 class Acciones:
 
+    def elegir(self, titulo, opciones):
+        # Muestra las opciones numeradas y devuelve el id de la que elija el usuario
+        print(f"\n{titulo}")
+
+        for i, opcion in enumerate(opciones, start=1):
+            print(f"{i} - {opcion[1]}")
+
+        while True:
+            numero = input("Digita el numero: ").strip()
+
+            if numero.isdigit() and 1 <= int(numero) <= len(opciones):
+                return opciones[int(numero) - 1][0]
+
+            print("Numero no valido, intenta de nuevo.")
+
     def registro(self):
         print("\nOk!! Vamos a registrarte en el sistema...")
 
@@ -14,31 +29,27 @@ class Acciones:
         documento = input("Digita tu número de documento: ")
         correo = input("Digita tu correo SoySena: ")
         contrasena = input("Digita tu contraseña: ")
-        nombreRol = input("¿Cual es tu rol?: ")
-        nombreCentro = input("¿A que centro perteneces?: ")
-        nombreArea = input("¿A que area perteneces?: ")
 
-        # Por ahora solo se registra el rol de Aseguramiento de la Calidad
-        if nombreRol.lower() != modelo.ROL_CALIDAD.lower():
-            print(f"\nPor ahora solo se puede registrar el rol {modelo.ROL_CALIDAD}")
-            return
-
-        # Usuario temporal, solo para buscar los ids por nombre
+        # Usuario temporal, solo para consultar las listas
         usuario = modelo.Usuario('', '', '', '', '', None, None, None)
 
-        idRol = usuario.buscarRol(nombreRol)
-        idCentro = usuario.buscarCentro(nombreCentro)
-        idArea = usuario.buscarArea(nombreArea)
+        roles = usuario.listarRoles()
+        if not roles:
+            print("\nNo hay roles disponibles.")
+            return
+        idRol = self.elegir("Elige tu rol:", roles)
 
-        if idRol is None:
-            print("\nEse rol no existe, revisa como lo escribiste.")
+        centros = usuario.listarCentros()
+        if not centros:
+            print("\nNo hay centros registrados.")
             return
-        if idCentro is None:
-            print("\nEse centro no existe, revisa como lo escribiste.")
+        idCentro = self.elegir("Elige el centro al que perteneces:", centros)
+
+        areas = usuario.listarAreas(idCentro)
+        if not areas:
+            print("\nEse centro todavia no tiene areas registradas, no se puede completar el registro.")
             return
-        if idArea is None:
-            print("\nEsa area no existe, revisa como la escribiste.")
-            return
+        idArea = self.elegir("Elige tu area:", areas)
 
         usuario = modelo.Usuario(nombre, tipoDocumento, documento, correo, contrasena, idRol, idCentro, idArea)
         registro = usuario.registrar()
@@ -68,7 +79,6 @@ class Acciones:
             self.proximasAcciones(login)
         else:
             print("\nCorreo o contraseña incorrectos, o no tienes el rol permitido.")
-
 
     def proximasAcciones(self, usuario):
         print("""

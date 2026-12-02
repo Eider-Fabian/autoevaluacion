@@ -8,11 +8,34 @@ class Autoevaluacion:
 
     def __init__(self, idCentro, idUsuario):
         self.idCentro = idCentro
-        self.idUsuario = idUsuario   # quien asigna (el usuario que inicio sesion)
+        self.idUsuario = idUsuario   # quien crea (el usuario que inicio sesion)
 
-    def buscarPrograma(self, nombre):
-        sql = "SELECT idPrograma, nombreProg FROM programa WHERE nombreProg = %s AND idCentro_FK = %s"
-        cursor.execute(sql, (nombre, self.idCentro))
+    def listarProgramas(self):
+        sql = "SELECT idPrograma, nombreProg FROM programa WHERE idCentro_FK = %s ORDER BY nombreProg"
+        cursor.execute(sql, (self.idCentro,))
+        return cursor.fetchall()
+
+    def registroDelPrograma(self, idPrograma):
+        # Registro calificado mas reciente del programa
+        sql = """SELECT numeroResolucionRC, fechaResolucionRC, fechaVencimientoRC,
+                        DATE_ADD(fechaResolucionRC, INTERVAL 30 MONTH)
+                 FROM registrocalificado
+                 WHERE idPrograma_FK = %s
+                 ORDER BY fechaResolucionRC DESC
+                 LIMIT 1"""
+        cursor.execute(sql, (idPrograma,))
+        return cursor.fetchone()
+
+    def ultimaAutoevaluacion(self, idPrograma):
+        # Autoevaluacion mas reciente del programa (por responsable o por asignaciones)
+        sql = """SELECT a.idAutoevaluacion, a.estadoAut
+                 FROM autoevaluacion a
+                 WHERE a.idAutoevaluacion = GREATEST(
+                     IFNULL((SELECT MAX(r.idAutoevaluacion_FK) FROM responsabilidad r
+                             WHERE r.idPrograma_FK = %s), 0),
+                     IFNULL((SELECT MAX(s.idAutoevaluacion_FK) FROM asignaciondeevidencias s
+                             WHERE s.idPrograma = %s), 0))"""
+        cursor.execute(sql, (idPrograma, idPrograma))
         return cursor.fetchone()
 
     def crear(self, nombreAut):
@@ -22,39 +45,63 @@ class Autoevaluacion:
         database.commit()
         return cursor.lastrowid
 
+    def registrarResponsable(self, idAutoevaluacion, idPrograma):
+        # Deja guardado de que programa es la autoevaluacion y quien la creo
+        sql = """INSERT INTO responsabilidad
+                 (idasignador_FK, idasignado_FK, fechaInicioResp, fechaFinResp,
+                  idAutoevaluacion_FK, idPrograma_FK, idCentro_FK, idAreaAsignada_FK)
+                 SELECT u.idUsuario, u.idUsuario, NOW(),
+                        (SELECT fechaFinAut FROM autoevaluacion WHERE idAutoevaluacion = %s),
+                        %s, %s, u.idCentro_FK, u.idArea_FK
+                 FROM usuario u
+                 WHERE u.idUsuario = %s"""
+
+        try:
+            cursor.execute(sql, (idAutoevaluacion, idAutoevaluacion, idPrograma, self.idUsuario))
+            database.commit()
+            return cursor.rowcount >= 1
+        except Exception as e:
+            print(e)
+            return False
+
     def eliminar(self, idAutoevaluacion):
         cursor.execute("DELETE FROM autoevaluacion WHERE idAutoevaluacion = %s", (idAutoevaluacion,))
         database.commit()
 
-    def listarCondiciones(self):
-        cursor.execute("SELECT idCondiciones, nombreCondi FROM condiciones ORDER BY idCondiciones")
+    def estadoProgramas(self):
+        # Por cada programa: su registro calificado mas reciente y su autoevaluacion mas reciente
+        sql = """SELECT p.nombreProg,
+                        rc.numeroResolucionRC, rc.fechaResolucionRC, rc.fechaVencimientoRC,
+                        DATE_ADD(rc.fechaResolucionRC, INTERVAL 30 MONTH) AS fechaAutoevaluacion,
+                        a.idAutoevaluacion, a.estadoAut
+                 FROM programa p
+                 LEFT JOIN registrocalificado rc
+                        ON rc.idPrograma_FK = p.idPrograma
+                       AND rc.fechaResolucionRC = (SELECT MAX(r2.fechaResolucionRC)
+                                                   FROM registrocalificado r2
+                                                   WHERE r2.idPrograma_FK = p.idPrograma)
+                 LEFT JOIN autoevaluacion a
+                        ON a.idAutoevaluacion = GREATEST(
+                            IFNULL((SELECT MAX(r.idAutoevaluacion_FK) FROM responsabilidad r
+                                    WHERE r.idPrograma_FK = p.idPrograma), 0),
+                            IFNULL((SELECT MAX(s.idAutoevaluacion_FK) FROM asignaciondeevidencias s
+                                    WHERE s.idPrograma = p.idPrograma), 0))
+                 WHERE p.idCentro_FK = %s
+                 ORDER BY p.nombreProg"""
+
+        cursor.execute(sql, (self.idCentro,))
         return cursor.fetchall()
 
-    def buscarUsuario(self, correo):
-        sql = """SELECT idUsuario, nombreUsuario FROM usuario
-                 WHERE correoSoySenaUsu = %s AND idCentro_FK = %s AND estadoUsu = 'Activo'"""
-        cursor.execute(sql, (correo, self.idCentro))
-        return cursor.fetchone()
+    def detalle(self, idAutoevaluacion):
+        sql = """SELECT c.idCondiciones, c.nombreCondi, e.idIEvidencias, e.nombreEvidencia,
+                        u.nombreUsuario, u.correoSoySenaUsu, asg.estadoAsig, asg.limiteAsig
+                 FROM asignaciondeevidencias asg
+                 INNER JOIN condiciones c ON c.idCondiciones = asg.idCondicion_FK
+                 INNER JOIN evidencias e ON e.idIEvidencias = asg.idIEvidencia_FK
+                 INNER JOIN usuario u ON u.idUsuario = asg.idUsuarioasignado_FK
+                 INNER JOIN programa p ON p.idPrograma = asg.idPrograma
+                 WHERE asg.idAutoevaluacion_FK = %s AND p.idCentro_FK = %s
+                 ORDER BY c.idCondiciones, e.idIEvidencias, u.nombreUsuario"""
 
-    def asignarCondicion(self, idAutoevaluacion, idPrograma, idCondicion, idAsignado):
-           # Una asignacion por cada evidencia de la condicion
-           sql = """INSERT INTO asignaciondeevidencias
-                    (IdUsuarioasignador_FK, idUsuarioasignado_FK, idIEvidencia_FK, idCondicion_FK,
-                     idArea_FK, idPrograma, InicioAsig, limiteAsig, estadoAsig, idAutoevaluacion_FK)
-                    SELECT %s, u.idUsuario, e.idIEvidencias, e.idCondicion_FK, u.idArea_FK, %s,
-                           CURDATE(),
-                           (SELECT DATE(fechaFinAut) FROM autoevaluacion WHERE idAutoevaluacion = %s),
-                           'Asignado', %s
-                    FROM evidencias e
-                    INNER JOIN usuario u ON u.idUsuario = %s
-                    WHERE e.idCondicion_FK = %s"""
-   
-           datos = (self.idUsuario, idPrograma, idAutoevaluacion, idAutoevaluacion, idAsignado, idCondicion)
-   
-           try:
-               cursor.execute(sql, datos)
-               database.commit()
-               return cursor.rowcount
-           except Exception as e:
-               print(e)
-               return 0
+        cursor.execute(sql, (idAutoevaluacion, self.idCentro))
+        return cursor.fetchall()

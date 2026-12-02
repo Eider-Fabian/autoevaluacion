@@ -4,75 +4,143 @@ import autoevaluaciones.autoevaluacion as modelo
 
 class Acciones:
 
-    def hacer(self, usuario):
-        print("\nOk!! Vamos a hacer la autoevaluacion de un programa...")
+    def elegir(self, titulo, opciones):
+        # Muestra las opciones numeradas y devuelve la que elija el usuario
+        print(f"\n{titulo}")
 
-        nombre = input("Nombre del programa: ")
+        for i, opcion in enumerate(opciones, start=1):
+            print(f"{i} - {opcion[1]}")
 
+        while True:
+            numero = input("Digita el numero: ").strip()
+
+            if numero.isdigit() and 1 <= int(numero) <= len(opciones):
+                return opciones[int(numero) - 1]
+
+            print("Numero no valido, intenta de nuevo.")
+
+    def estado(self, usuario):
         autoevaluacion = modelo.Autoevaluacion(usuario[4], usuario[0])
-        programa = autoevaluacion.buscarPrograma(nombre)
+        lista = autoevaluacion.estadoProgramas()
 
-        if programa is None:
-            print("\nEse programa no existe en tu centro, revisa como lo escribiste.")
+        print("\nEstado de las autoevaluaciones de tu centro:")
+
+        if not lista:
+            print("Todavia no hay programas registrados.")
             return
 
+        hoy = datetime.date.today()
+        hayAutoevaluaciones = False
+
+        for p in lista:
+            nombreProg, resolucion, fechaRes, fechaVen, fechaAut, idAut, estadoAut = p
+
+            print(f"\n{nombreProg}")
+
+            if resolucion is None:
+                print("  Registro calificado: no tiene (agregalo con la opcion 3)")
+            else:
+                vencido = " (VENCIDO)" if hoy > fechaVen else ""
+                print(f"  Registro calificado: {resolucion} del {fechaRes.strftime('%d/%m/%Y')}")
+                print(f"  Vence: {fechaVen.strftime('%d/%m/%Y')}{vencido}")
+
+            if idAut is not None:
+                hayAutoevaluaciones = True
+                print(f"  Autoevaluacion: numero {idAut} - {estadoAut}")
+            elif resolucion is not None:
+                if hoy >= fechaAut:
+                    print("  Autoevaluacion: DEBE HACERLA YA")
+                else:
+                    dias = (fechaAut - hoy).days
+                    print(f"  Autoevaluacion: sin crear, se debe hacer en {dias} dias ({fechaAut.strftime('%d/%m/%Y')})")
+
+        if not hayAutoevaluaciones:
+            return
+
+        numero = input("\nDigita el numero de una autoevaluacion para ver el detalle (vacio para volver): ").strip()
+
+        if numero == "":
+            return
+
+        if not numero.isdigit():
+            print("\nDigita solo el numero.")
+            return
+
+        filas = autoevaluacion.detalle(int(numero))
+
+        if not filas:
+            print("\nEsa autoevaluacion todavia no tiene evidencias asignadas.")
+            return
+
+        condicionActual = None
+        evidenciaActual = None
+
+        for f in filas:
+            idCondicion, nombreCondi, idEvidencia, nombreEvidencia, persona, correo, estadoAsig, limite = f
+
+            if idCondicion != condicionActual:
+                print(f"\nCondicion {idCondicion}: {nombreCondi}")
+                condicionActual = idCondicion
+                evidenciaActual = None
+
+            if idEvidencia != evidenciaActual:
+                if len(nombreEvidencia) > 90:
+                    nombreEvidencia = nombreEvidencia[:90] + "..."
+                print(f"  Evidencia: {nombreEvidencia}")
+                evidenciaActual = idEvidencia
+
+            print(f"     - {persona} ({correo}) | {estadoAsig} | limite {limite.strftime('%d/%m/%Y')}")
+
+    def crear(self, usuario):
+        print("\nOk!! Vamos a crear una autoevaluacion...")
+
+        autoevaluacion = modelo.Autoevaluacion(usuario[4], usuario[0])
+        programas = autoevaluacion.listarProgramas()
+
+        if not programas:
+            print("\nTu centro todavia no tiene programas registrados.")
+            return
+
+        programa = self.elegir("Elige el programa:", programas)
         idPrograma = programa[0]
         nombrePrograma = programa[1]
 
-        # De momento solo se trabaja con la primera condicion
-        condiciones = autoevaluacion.listarCondiciones()
+        registro = autoevaluacion.registroDelPrograma(idPrograma)
 
-        if not condiciones:
-            print("\nNo hay condiciones registradas.")
+        if registro is None:
+            print(f"\n{nombrePrograma} no tiene registro calificado, agregalo primero (opcion 3 del menu).")
             return
 
-        condicion = condiciones[0]
+        resolucion, fechaRes, fechaVen, fechaAut = registro
+        hoy = datetime.date.today()
 
-        print(f"\nCondicion {condicion[0]}: {condicion[1]}")
-        print("(deja el correo vacio para terminar)")
+        print(f"\nRegistro calificado de {nombrePrograma}:")
+        print(f"  Resolucion: {resolucion} del {fechaRes.strftime('%d/%m/%Y')}")
+        print(f"  Vence: {fechaVen.strftime('%d/%m/%Y')}")
+        print(f"  Autoevaluacion a los 2 años y medio: {fechaAut.strftime('%d/%m/%Y')}")
 
-        nombreAut = f"Autoevaluacion {nombrePrograma} {datetime.date.today().year}"
-        idAutoevaluacion = None   # se crea al asignar a la primera persona
-        personas = []             # personas ya asignadas a la condicion
+        if hoy > fechaVen:
+            print("  OJO: este registro calificado ya esta VENCIDO.")
 
-        while True:
-            correo = input("\nCorreo de la persona asignada: ").strip()
+        ultima = autoevaluacion.ultimaAutoevaluacion(idPrograma)
 
-            if correo == "":
-                break
+        if ultima is not None and ultima[1] == "En curso":
+            print(f"\nEste programa ya tiene una autoevaluacion en curso (numero {ultima[0]}).")
+            return
 
-            asignado = autoevaluacion.buscarUsuario(correo)
+        respuesta = input("\n¿Crear la autoevaluacion de este programa? (si/no): ").strip().lower()
 
-            if asignado is None:
-                print("No hay un usuario activo con ese correo en tu centro, intenta de nuevo.")
-                continue
+        if respuesta not in ("si", "sí", "s"):
+            print("\nNo se creo la autoevaluacion.")
+            return
 
-            if asignado[0] in personas:
-                print(f"{asignado[1]} ya esta asignado a esta condicion.")
-                continue
+        nombreAut = f"Autoevaluacion {nombrePrograma} {hoy.year}"
+        idAutoevaluacion = autoevaluacion.crear(nombreAut)
 
-            if idAutoevaluacion is None:
-                idAutoevaluacion = autoevaluacion.crear(nombreAut)
-
-            cantidad = autoevaluacion.asignarCondicion(idAutoevaluacion, idPrograma, condicion[0], asignado[0])
-
-            if cantidad == 0:
-                print("No se pudo asignar a esa persona, intenta de nuevo.")
-                continue
-
-            personas.append(asignado[0])
-            print(f"{cantidad} evidencia(s) asignadas a {asignado[1]}")
-
-            otra = input("¿Agregar a otra persona? (si/no): ").strip().lower()
-
-            if otra not in ("si", "sí", "s"):
-                break
-
-        if len(personas) == 0:
-            if idAutoevaluacion is not None:
-                autoevaluacion.eliminar(idAutoevaluacion)
-            print("\nNo se asigno a nadie, la autoevaluacion no se creo.")
+        if not autoevaluacion.registrarResponsable(idAutoevaluacion, idPrograma):
+            autoevaluacion.eliminar(idAutoevaluacion)
+            print("\nNo se pudo crear la autoevaluacion!!")
             return
 
         print(f"\nListo, se creo: {nombreAut}")
-        print(f"La condicion {condicion[0]} quedo asignada a {len(personas)} persona(s).")
+        print("Los siguientes pasos (condiciones y evidencias) se agregan despues.")

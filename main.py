@@ -1,11 +1,3 @@
-"""
-Proyecto Python y Mysql por Consola
-- Abrir un asistente
-- Login o registro
-- Si elegimos registro, creara un uauario en BBDD
-- Si elegimos login, identifica al usuario y nos pregunta
-- Registrar programas, registro calificado y autoevaluacion
-"""
 from usuarios import acciones
 
 hazel = acciones.Acciones()
@@ -13,18 +5,18 @@ hazel = acciones.Acciones()
 while True:
     print("""
 Acciones disponibles:
-    - registro
-    - login
-    - cerrar (cierra el programa)
+    1 - Registro
+    2 - Login
+    3 - Cerrar el programa
 """)
 
-    accion = input("¿Que quiere hacer?: ")
+    accion = input("¿Que quiere hacer?: ").strip()
 
-    if accion == "registro":
+    if accion == "1":
         hazel.registro()
-    elif accion == "login":
+    elif accion == "2":
         hazel.login()
-    elif accion == "cerrar":
+    elif accion == "3":
         print("Hasta pronto!!")
         break
     else:
