@@ -105,3 +105,22 @@ class Autoevaluacion:
 
         cursor.execute(sql, (idAutoevaluacion, self.idCentro))
         return cursor.fetchall()
+
+
+    def condicionesConConteo(self):
+    # Cada condicion con la cantidad de evidencias que trae de la base de datos
+        sql = """SELECT c.idCondiciones, c.nombreCondi, COUNT(e.idIEvidencias)
+                 FROM condiciones c
+                 LEFT JOIN evidencias e ON e.idCondicion_FK = c.idCondiciones
+                 GROUP BY c.idCondiciones, c.nombreCondi
+                 ORDER BY c.idCondiciones"""
+        cursor.execute(sql)
+        return cursor.fetchall()
+
+    def evidenciasDeCondicion(self, idCondicion):
+        sql = """SELECT idIEvidencias, nombreEvidencia
+                 FROM evidencias
+                 WHERE idCondicion_FK = %s
+                 ORDER BY idIEvidencias"""
+        cursor.execute(sql, (idCondicion,))
+        return cursor.fetchall()

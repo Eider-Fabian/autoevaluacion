@@ -30,7 +30,7 @@ class Acciones:
             return
 
         hoy = datetime.date.today()
-        hayAutoevaluaciones = False
+        autoevaluaciones = {}   # numero de autoevaluacion -> programa
 
         for p in lista:
             nombreProg, resolucion, fechaRes, fechaVen, fechaAut, idAut, estadoAut = p
@@ -45,7 +45,7 @@ class Acciones:
                 print(f"  Vence: {fechaVen.strftime('%d/%m/%Y')}{vencido}")
 
             if idAut is not None:
-                hayAutoevaluaciones = True
+                autoevaluaciones[idAut] = nombreProg
                 print(f"  Autoevaluacion: numero {idAut} - {estadoAut}")
             elif resolucion is not None:
                 if hoy >= fechaAut:
@@ -54,19 +54,35 @@ class Acciones:
                     dias = (fechaAut - hoy).days
                     print(f"  Autoevaluacion: sin crear, se debe hacer en {dias} dias ({fechaAut.strftime('%d/%m/%Y')})")
 
-        if not hayAutoevaluaciones:
+        if not autoevaluaciones:
             return
 
-        numero = input("\nDigita el numero de una autoevaluacion para ver el detalle (vacio para volver): ").strip()
+        numero = input("\nDigita el numero de una autoevaluacion para entrar (vacio para volver): ").strip()
 
         if numero == "":
             return
 
-        if not numero.isdigit():
-            print("\nDigita solo el numero.")
+        if not numero.isdigit() or int(numero) not in autoevaluaciones:
+            print("\nEse numero no esta en la lista.")
             return
 
-        filas = autoevaluacion.detalle(int(numero))
+        idAut = int(numero)
+        titulo = f"Autoevaluacion numero {idAut} - {autoevaluaciones[idAut]}"
+
+        opcion = self.elegir(f"{titulo}\n¿Que quieres ver?", [
+            (1, "Condiciones con sus evidencias"),
+            (2, "Evidencias asignadas y personas"),
+            (3, "Volver"),
+        ])
+
+        if opcion[0] == 1:
+            self.condiciones(usuario, titulo)
+        elif opcion[0] == 2:
+            self.verAsignaciones(usuario, idAut)
+
+    def verAsignaciones(self, usuario, idAut):
+        autoevaluacion = modelo.Autoevaluacion(usuario[4], usuario[0])
+        filas = autoevaluacion.detalle(idAut)
 
         if not filas:
             print("\nEsa autoevaluacion todavia no tiene evidencias asignadas.")
@@ -90,6 +106,34 @@ class Acciones:
                 evidenciaActual = idEvidencia
 
             print(f"     - {persona} ({correo}) | {estadoAsig} | limite {limite.strftime('%d/%m/%Y')}")
+
+    def condiciones(self, usuario, titulo):
+        autoevaluacion = modelo.Autoevaluacion(usuario[4], usuario[0])
+        lista = autoevaluacion.condicionesConConteo()
+
+        if not lista:
+            print("\nNo hay condiciones registradas.")
+            return
+
+        nombres = {}
+        opciones = []
+
+        for c in lista:
+            nombres[c[0]] = c[1]
+            opciones.append((c[0], f"{c[1]} ({c[2]} evidencia(s))"))
+
+        opciones.append((0, "Volver"))
+
+        while True:
+            condicion = self.elegir(f"{titulo}\nElige una condicion:", opciones)
+
+            if condicion[0] == 0:
+                return
+
+            print(f"\nCondicion {condicion[0]}: {nombres[condicion[0]]}")
+
+            for i, evidencia in enumerate(autoevaluacion.evidenciasDeCondicion(condicion[0]), start=1):
+                print(f"  {i}. {evidencia[1]}")
 
     def crear(self, usuario):
         print("\nOk!! Vamos a crear una autoevaluacion...")
@@ -143,4 +187,8 @@ class Acciones:
             return
 
         print(f"\nListo, se creo: {nombreAut}")
-        print("Los siguientes pasos (condiciones y evidencias) se agregan despues.")
+
+        respuesta = input("\n¿Desea traer las condiciones con sus evidencias? (si/no): ").strip().lower()
+
+        if respuesta in ("si", "sí", "s"):
+            self.condiciones(usuario, f"Autoevaluacion numero {idAutoevaluacion} - {nombrePrograma}")

@@ -86,11 +86,11 @@ class Acciones:
         - Registrar programa (1)
         - Mostrar programas (2)
         - Agregar registro calificado (3)
-        - Ver vigencia y autoevaluacion (4)
-        - Hacer autoevaluacion y asignar (5)
+        - Estado de autoevaluaciones (4)
+        - Crear autoevaluacion (5)
         - Salir (6)
         """)
-        accion = input("¿Que quieres hacer?: ")
+        accion = input("¿Que quieres hacer?: ").strip()
         hazEl = programas.acciones.Acciones()
         hazAut = autoevaluaciones.acciones.Acciones()
 
@@ -104,10 +104,10 @@ class Acciones:
             hazEl.agregarRegistro(usuario)
             self.proximasAcciones(usuario)
         elif accion == "4":
-            hazEl.vigencia(usuario)
+            hazAut.estado(usuario)
             self.proximasAcciones(usuario)
         elif accion == "5":
-            hazAut.hacer(usuario)
+            hazAut.crear(usuario)
             self.proximasAcciones(usuario)
         elif accion == "6":
             print(f"ok {usuario[1]}, hasta pronto!!")
