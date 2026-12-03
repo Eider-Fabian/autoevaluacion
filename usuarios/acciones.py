@@ -14,20 +14,22 @@ class Acciones:
 
 
     def elegir(self, titulo, opciones):
-        # Muestra las opciones numeradas y devuelve el id de la que elija el usuario
+    # Muestra las opciones numeradas y devuelve el id de la que elija el usuario
         print(f"\n{titulo}")
-
+    
         for i, opcion in enumerate(opciones, start=1):
             print(f"{i} - {opcion[1]}")
-
+    
         while True:
-             correo = input("Digita tu correo institucional: ").strip()
- 
-             if self.correoInstitucional(correo):
-                 break
- 
-             print("\nEl correo debe terminar en @sena.edu.co (instructores y directivos) o @soy.sena.edu.co (aprendices).\n")
-
+            seleccion = input("Digita el numero de la opcion: ").strip()
+    
+            if seleccion.isdigit():
+                seleccion = int(seleccion)
+    
+                if 1 <= seleccion <= len(opciones):
+                    return opciones[seleccion - 1][0]
+    
+            print("\nOpcion no valida. Intentalo nuevamente.\n")
     def registro(self):
         print("\nOk!! Vamos a registrarte en el sistema...")
 
