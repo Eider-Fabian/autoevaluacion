@@ -39,8 +39,8 @@ class Acciones:
         correo = input("Digita tu correo SoySena: ")
         contrasena = input("Digita tu contraseña: ")
 
-        # Usuario temporal, solo para consultar las listas
-        usuario = modelo.Usuario('', '', '', '', '', None, None, None)
+        
+        usuario = modelo.Usuario('', '', '', '', '', None, None)
 
         roles = usuario.listarRoles()
         if not roles:
@@ -54,13 +54,8 @@ class Acciones:
             return
         idCentro = self.elegir("Elige el centro al que perteneces:", centros)
 
-        areas = usuario.listarAreas(idCentro)
-        if not areas:
-            print("\nEse centro todavia no tiene areas registradas, no se puede completar el registro.")
-            return
-        idArea = self.elegir("Elige tu area:", areas)
 
-        usuario = modelo.Usuario(nombre, tipoDocumento, documento, correo, contrasena, idRol, idCentro, idArea)
+        usuario = modelo.Usuario(nombre, tipoDocumento, documento, correo, contrasena, idRol, idCentro)
         registro = usuario.registrar()
 
         if registro[0] >= 1:
@@ -75,7 +70,7 @@ class Acciones:
         contrasena = input("Digita tu contraseña: ")
 
         try:
-            usuario = modelo.Usuario('', '', '', correo, contrasena, None, None, None)
+            usuario = modelo.Usuario('', '', '', correo, contrasena, None, None)
             login = usuario.identificar()
         except Exception as e:
             print(type(e).__name__)
@@ -92,12 +87,10 @@ class Acciones:
     def proximasAcciones(self, usuario):
         print("""
         Acciones disponibles:
-        - Registrar programa (1)
-        - Mostrar programas (2)
-        - Agregar registro calificado (3)
-        - Estado de autoevaluaciones (4)
-        - Crear autoevaluacion (5)
-        - Salir (6)
+        - Agregar registro calificado (1)
+        - Crear autoevaluacion (2)
+        - Renovacion Registro calificado (3)
+        - Salir (4)
         """)
         accion = input("¿Que quieres hacer?: ").strip()
         hazEl = programas.acciones.Acciones()

@@ -8,11 +8,11 @@ class Acciones:
         print("\nOk!! Vamos a agregar el registro calificado de un programa...")
 
         nombre = input("Nombre del programa: ")
-        resolucion = input("Numero de resolucion: ")
+        numeroregistro= input("Numero de registro: ")
         fecha = input("Fecha de la resolucion (dd/mm/aaaa): ")
 
-        if resolucion.strip() == "":
-            print("\nEl numero de resolucion es obligatorio.")
+        if numeroregistro.strip() == "":
+            print("\nEl numero de registro  es obligatorio.")
             return
 
         try:
@@ -28,7 +28,7 @@ class Acciones:
             print("\nEse programa no existe en tu centro, revisa como lo escribiste.")
             return
 
-        if programa.agregarRegistroCalificado(idPrograma, resolucion, fechaResolucion) >= 1:
+        if programa.agregarRegistroCalificado(idPrograma, numeroregistro, fechaResolucion) >= 1:
             print("\nPerfecto, registro calificado agregado con vigencia de 7 años.")
             print("La autoevaluacion se debe hacer a los 2 años y medio.")
         else:
@@ -45,7 +45,7 @@ class Acciones:
          hoy = datetime.date.today()
  
          for r in lista:
-             nombre, resolucion, fechaRes, fechaVen, fechaAut = r
+             nombre, numeroregistro, fechaRes, fechaVen, fechaAut = r
  
              if hoy > fechaVen:
                  estado = "REGISTRO VENCIDO"
@@ -56,7 +56,7 @@ class Acciones:
                  estado = f"Autoevaluacion en {dias} dias ({fechaAut.strftime('%d/%m/%Y')})"
  
              print(f"\n{nombre}")
-             print(f"  Resolucion: {resolucion} del {fechaRes.strftime('%d/%m/%Y')}")
+             print(f"  Numeroregistro: {numeroregistro} del {fechaRes.strftime('%d/%m/%Y')}")
              print(f"  Vence: {fechaVen.strftime('%d/%m/%Y')}")
              print(f"  Estado: {estado}")
 

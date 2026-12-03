@@ -9,7 +9,7 @@ ROL_CALIDAD = 'Profesional Aseguramiento de la Calidad'
 
 class Usuario:
 
-    def __init__(self, nombre, tipoDocumento, documento, correo, contrasena, idRol, idCentro, idArea):
+    def __init__(self, nombre, tipoDocumento, documento, correo, contrasena, idRol, idCentro):
         self.nombre = nombre
         self.tipoDocumento = tipoDocumento
         self.documento = documento
@@ -17,7 +17,6 @@ class Usuario:
         self.contrasena = contrasena
         self.idRol = idRol
         self.idCentro = idCentro
-        self.idArea = idArea
 
     def registrar(self):
         # El trigger cifra la contraseña usando @jackpot
@@ -25,11 +24,11 @@ class Usuario:
 
         sql = """INSERT INTO usuario
                  (nombreUsuario, tipoDocumentoUsu, documentoUsu, correoSoySenaUsu,
-                  idRol_FK, idCentro_FK, contrasenaUsu, estadoUsu, idArea_FK)
-                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"""
+                  idRol_FK, idCentro_FK, contrasenaUsu, estadoUsu)
+                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"""
 
         usuario = (self.nombre, self.tipoDocumento, self.documento, self.correo,
-                   self.idRol, self.idCentro, self.contrasena, 'Activo', self.idArea)
+                   self.idRol, self.idCentro, self.contrasena, 'Activo')
 
         try:
             cursor.execute(sql, usuario)
@@ -67,6 +66,4 @@ class Usuario:
         cursor.execute("SELECT idCentro, nombreCe FROM centro ORDER BY idCentro")
         return cursor.fetchall()
 
-    def listarAreas(self, idCentro):
-        cursor.execute("SELECT idArea, nombreArea FROM area WHERE idCentro_FK = %s ORDER BY idArea", (idCentro,))
-        return cursor.fetchall()
+    
