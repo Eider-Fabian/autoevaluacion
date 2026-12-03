@@ -82,8 +82,7 @@ class Acciones:
          if not lista:
              print("Todavia no hay programas registrados.")
  
-         for p in lista:
-             print(f"{p[0]} - {p[1]} ({p[2]})")
- 
+         for i, p in enumerate(lista, start=1):
+            print(f"{i} - {p[1]} ({p[2]})")
 
     

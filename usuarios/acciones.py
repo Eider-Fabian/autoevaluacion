@@ -2,9 +2,16 @@ import datetime
 import usuarios.usuario as modelo
 import programas.acciones
 import autoevaluaciones.acciones
+import re
 
 
 class Acciones:
+
+
+    def correoInstitucional(self, correo):
+       # @sena.edu.co (instructores y directivos) o @soy.sena.edu.co (aprendices)
+       return re.fullmatch(r"[\w.\-+]+@(soy\.)?sena\.edu\.co", correo.strip().lower()) is not None
+
 
     def elegir(self, titulo, opciones):
         # Muestra las opciones numeradas y devuelve el id de la que elija el usuario
@@ -14,12 +21,12 @@ class Acciones:
             print(f"{i} - {opcion[1]}")
 
         while True:
-            numero = input("Digita el numero: ").strip()
-
-            if numero.isdigit() and 1 <= int(numero) <= len(opciones):
-                return opciones[int(numero) - 1][0]
-
-            print("Numero no valido, intenta de nuevo.")
+             correo = input("Digita tu correo institucional: ").strip()
+ 
+             if self.correoInstitucional(correo):
+                 break
+ 
+             print("\nEl correo debe terminar en @sena.edu.co (instructores y directivos) o @soy.sena.edu.co (aprendices).\n")
 
     def registro(self):
         print("\nOk!! Vamos a registrarte en el sistema...")

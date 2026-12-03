@@ -8,7 +8,7 @@ class Autoevaluacion:
 
     def __init__(self, idCentro, idUsuario):
         self.idCentro = idCentro
-        self.idUsuario = idUsuario   # quien crea (el usuario que inicio sesion)
+        self.idUsuario = idUsuario   # quien crea y asigna (el usuario que inicio sesion)
 
     def listarProgramas(self):
         sql = "SELECT idPrograma, nombreProg FROM programa WHERE idCentro_FK = %s ORDER BY nombreProg"
@@ -37,6 +37,14 @@ class Autoevaluacion:
                              WHERE s.idPrograma = %s), 0))"""
         cursor.execute(sql, (idPrograma, idPrograma))
         return cursor.fetchone()
+
+    def programaDeAutoevaluacion(self, idAutoevaluacion):
+        sql = """SELECT COALESCE(
+                     (SELECT MAX(r.idPrograma_FK) FROM responsabilidad r WHERE r.idAutoevaluacion_FK = %s),
+                     (SELECT MAX(s.idPrograma) FROM asignaciondeevidencias s WHERE s.idAutoevaluacion_FK = %s))"""
+        cursor.execute(sql, (idAutoevaluacion, idAutoevaluacion))
+        fila = cursor.fetchone()
+        return fila[0] if fila else None
 
     def crear(self, nombreAut):
         sql = """INSERT INTO autoevaluacion (nombreAut, fechaInicioAut, estadoAut, fechaFinAut)
@@ -106,9 +114,8 @@ class Autoevaluacion:
         cursor.execute(sql, (idAutoevaluacion, self.idCentro))
         return cursor.fetchall()
 
-
     def condicionesConConteo(self):
-    # Cada condicion con la cantidad de evidencias que trae de la base de datos
+        # Cada condicion con la cantidad de evidencias que trae de la base de datos
         sql = """SELECT c.idCondiciones, c.nombreCondi, COUNT(e.idIEvidencias)
                  FROM condiciones c
                  LEFT JOIN evidencias e ON e.idCondicion_FK = c.idCondiciones
@@ -117,10 +124,82 @@ class Autoevaluacion:
         cursor.execute(sql)
         return cursor.fetchall()
 
-    def evidenciasDeCondicion(self, idCondicion):
-        sql = """SELECT idIEvidencias, nombreEvidencia
-                 FROM evidencias
-                 WHERE idCondicion_FK = %s
-                 ORDER BY idIEvidencias"""
-        cursor.execute(sql, (idCondicion,))
+    def evidenciasDeCondicion(self, idCondicion, idAutoevaluacion):
+        # Cada evidencia con cuantas personas la tienen asignada en esta autoevaluacion
+        sql = """SELECT e.idIEvidencias, e.nombreEvidencia,
+                        (SELECT COUNT(*) FROM asignaciondeevidencias s
+                         WHERE s.idIEvidencia_FK = e.idIEvidencias
+                           AND s.idAutoevaluacion_FK = %s) AS personas
+                 FROM evidencias e
+                 WHERE e.idCondicion_FK = %s
+                 ORDER BY e.idIEvidencias"""
+        cursor.execute(sql, (idAutoevaluacion, idCondicion))
         return cursor.fetchall()
+
+    def personasAsignadas(self, idAutoevaluacion, idEvidencia):
+        sql = """SELECT COUNT(*) FROM asignaciondeevidencias
+                 WHERE idAutoevaluacion_FK = %s AND idIEvidencia_FK = %s"""
+        cursor.execute(sql, (idAutoevaluacion, idEvidencia))
+        return cursor.fetchone()[0]
+
+    def listarRoles(self):
+        cursor.execute("SELECT idRol, nombreRol FROM rol ORDER BY idRol")
+        return cursor.fetchall()
+
+    def personasDelRol(self, idRol):
+        # Personas activas de ese rol en el centro, con su area
+        sql = """SELECT u.idUsuario, u.nombreUsuario, IFNULL(ar.nombreArea, 'sin area'), u.idArea_FK
+                 FROM usuario u
+                 LEFT JOIN area ar ON ar.idArea = u.idArea_FK
+                 WHERE u.idRol_FK = %s AND u.idCentro_FK = %s AND u.estadoUsu = 'Activo'
+                 ORDER BY ar.nombreArea, u.nombreUsuario"""
+        cursor.execute(sql, (idRol, self.idCentro))
+        return cursor.fetchall()
+
+    def asignarEvidencia(self, idAutoevaluacion, idPrograma, idEvidencia, idAsignado):
+        # Una asignacion para una persona. Devuelve el id de la asignacion (0 si fallo)
+        # El area es la guardada para la autoevaluacion (o la de quien la crea)
+        sql = """INSERT INTO asignaciondeevidencias
+                 (IdUsuarioasignador_FK, idUsuarioasignado_FK, idIEvidencia_FK, idCondicion_FK,
+                  idArea_FK, idPrograma, InicioAsig, limiteAsig, estadoAsig, idAutoevaluacion_FK)
+                 SELECT %s, %s, e.idIEvidencias, e.idCondicion_FK,
+                        COALESCE((SELECT r.idAreaAsignada_FK FROM responsabilidad r
+                                  WHERE r.idAutoevaluacion_FK = %s LIMIT 1), cal.idArea_FK),
+                        %s, CURDATE(),
+                        (SELECT DATE(a.fechaFinAut) FROM autoevaluacion a WHERE a.idAutoevaluacion = %s),
+                        'Asignado', %s
+                 FROM evidencias e
+                 INNER JOIN usuario cal ON cal.idUsuario = %s
+                 WHERE e.idIEvidencias = %s"""
+
+        datos = (self.idUsuario, idAsignado, idAutoevaluacion, idPrograma,
+                 idAutoevaluacion, idAutoevaluacion, self.idUsuario, idEvidencia)
+
+        try:
+            cursor.execute(sql, datos)
+            database.commit()
+            return cursor.lastrowid if cursor.rowcount >= 1 else 0
+        except Exception as e:
+            print(e)
+            return 0
+
+    def guardarDocumento(self, idAutoevaluacion, idEvidencia, idAsignacion, nombreArchivo, tipo, ruta):
+        sql = """INSERT INTO evidenciasdocumentales
+                 (idEvidencia_FK, nombreArchivo, tipoEvidencia, rutaArchivo, fechaCarga,
+                  idAutoevaluacion, idUsuarioasignado_FK)
+                 VALUES (%s, %s, %s, %s, NOW(), %s, %s)"""
+
+        try:
+            cursor.execute(sql, (idEvidencia, nombreArchivo, tipo, ruta, idAutoevaluacion, idAsignacion))
+            database.commit()
+            return cursor.rowcount >= 1
+        except Exception as e:
+            print(e)
+            return False
+
+    def buscarUsuario(self, correo):
+    # Persona activa del centro a partir de su correo
+        sql = """SELECT idUsuario, nombreUsuario FROM usuario
+                 WHERE correoSoySenaUsu = %s AND idCentro_FK = %s AND estadoUsu = 'Activo'"""
+        cursor.execute(sql, (correo, self.idCentro))
+        return cursor.fetchone()

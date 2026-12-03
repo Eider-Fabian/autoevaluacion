@@ -70,13 +70,13 @@ class Acciones:
         titulo = f"Autoevaluacion numero {idAut} - {autoevaluaciones[idAut]}"
 
         opcion = self.elegir(f"{titulo}\n¿Que quieres ver?", [
-            (1, "Condiciones con sus evidencias"),
+            (1, "Condiciones: subir evidencias y asignar quien califica"),
             (2, "Evidencias asignadas y personas"),
             (3, "Volver"),
         ])
 
         if opcion[0] == 1:
-            self.condiciones(usuario, titulo)
+            self.condiciones(usuario, idAut, titulo)
         elif opcion[0] == 2:
             self.verAsignaciones(usuario, idAut)
 
@@ -107,7 +107,7 @@ class Acciones:
 
             print(f"     - {persona} ({correo}) | {estadoAsig} | limite {limite.strftime('%d/%m/%Y')}")
 
-    def condiciones(self, usuario, titulo):
+    def condiciones(self, usuario, idAut, titulo):
         autoevaluacion = modelo.Autoevaluacion(usuario[4], usuario[0])
         lista = autoevaluacion.condicionesConConteo()
 
@@ -130,10 +130,147 @@ class Acciones:
             if condicion[0] == 0:
                 return
 
-            print(f"\nCondicion {condicion[0]}: {nombres[condicion[0]]}")
+            if self.evidencias(usuario, idAut, condicion[0], nombres[condicion[0]]):
+                return
 
-            for i, evidencia in enumerate(autoevaluacion.evidenciasDeCondicion(condicion[0]), start=1):
-                print(f"  {i}. {evidencia[1]}")
+    def evidencias(self, usuario, idAut, idCondicion, nombreCondicion):
+        autoevaluacion = modelo.Autoevaluacion(usuario[4], usuario[0])
+
+        while True:
+            lista = autoevaluacion.evidenciasDeCondicion(idCondicion, idAut)
+
+            textos = {}
+            opciones = []
+
+            for e in lista:
+                textos[e[0]] = e[1]
+                nombre = e[1] if len(e[1]) <= 100 else e[1][:100] + "..."
+                marca = f" [asignada a {e[2]} persona(s)]" if e[2] > 0 else ""
+                opciones.append((e[0], nombre + marca))
+
+            opciones.append((0, "Volver"))
+
+            evidencia = self.elegir(f"Condicion {idCondicion}: {nombreCondicion}\nElige una evidencia para subirla y asignar quien califica:", opciones)
+
+            if evidencia[0] == 0:
+                return
+
+            if self.subirYAsignar(usuario, idAut, evidencia[0], textos[evidencia[0]]):
+                return True
+
+    def elegirPersonas(self, nombreRol, personas):
+        # Devuelve los ids de las personas que el usuario marque
+        print(f"\nPersonas con el rol {nombreRol} en tu centro:")
+
+        for i, p in enumerate(personas, start=1):
+            print(f"{i} - {p[1]} ({p[2]})")
+
+        print("\nEscribe los numeros separados por coma (ejemplo 1,3),")
+        print("'todos' para marcar a todos, 'area' para marcar a los de un area,")
+        print("o deja vacio para no marcar a nadie de este rol.")
+
+        while True:
+            texto = input("Marcar: ").strip().lower()
+
+            if texto == "":
+                return []
+
+            if texto == "todos":
+                return [p[0] for p in personas]
+
+            if texto == "area":
+                areas = []
+
+                for p in personas:
+                    if (p[3], p[2]) not in areas:
+                        areas.append((p[3], p[2]))
+
+                area = self.elegir("Elige el area:", areas)
+                return [p[0] for p in personas if p[3] == area[0]]
+
+            partes = [x.strip() for x in texto.split(",")]
+
+            if all(x.isdigit() and 1 <= int(x) <= len(personas) for x in partes):
+                return list(dict.fromkeys(personas[int(x) - 1][0] for x in partes))
+
+            print("Escribe numeros de la lista, 'todos' o 'area'.")
+
+    def subirYAsignar(self, usuario, idAut, idEvidencia, nombreEvidencia):
+        autoevaluacion = modelo.Autoevaluacion(usuario[4], usuario[0])
+
+        print(f"\nEvidencia: {nombreEvidencia}")
+
+        if autoevaluacion.personasAsignadas(idAut, idEvidencia) > 0:
+            print("\nEsta evidencia ya fue subida y asignada en esta autoevaluacion.")
+            return
+
+        idPrograma = autoevaluacion.programaDeAutoevaluacion(idAut)
+
+        if idPrograma is None:
+            print("\nNo se encontro el programa de esta autoevaluacion.")
+            return
+
+        print("\n--- Subir la evidencia ---")
+        nombreArchivo = input("Nombre del documento: ").strip()
+        tipo = self.elegir("Tipo de documento:", [(1, "PDF"), (2, "Word"), (3, "Excel"), (4, "Otro")])[1]
+        ruta = input("Ruta del archivo (donde esta guardado): ").strip()
+
+        if nombreArchivo == "" or ruta == "":
+            print("\nEl nombre y la ruta son obligatorios, no se subio la evidencia.")
+            return
+
+        print("\n--- Quien califica esta evidencia ---")
+        print("(deja el correo vacio para terminar)")
+
+        elegidos = []   # ids de las personas que califican
+
+        while True:
+            correo = input("\nCorreo de la persona que califica: ").strip()
+
+            if correo == "":
+                break
+
+            persona = autoevaluacion.buscarUsuario(correo)
+
+            if persona is None:
+                print("No hay un usuario activo con ese correo en tu centro, intenta de nuevo.")
+                continue
+
+            if persona[0] in elegidos:
+                print(f"{persona[1]} ya esta marcada para esta evidencia.")
+                continue
+
+            elegidos.append(persona[0])
+            print(f"Se agrego a {persona[1]}.")
+
+            otra = input("¿Agregar a otra persona? (si/no): ").strip().lower()
+
+            if otra not in ("si", "sí", "s"):
+                break
+        if len(elegidos) == 0:
+            print("\nNo se marco a nadie, no se guardo la evidencia.")
+            return
+
+        primera = None
+
+        for idPersona in elegidos:
+            idAsignacion = autoevaluacion.asignarEvidencia(idAut, idPrograma, idEvidencia, idPersona)
+
+            if idAsignacion == 0:
+                autoevaluacion.eliminarAsignaciones(idAut, idEvidencia)
+                print("\nNo se pudo asignar, no se guardo nada.")
+                return
+
+            if primera is None:
+                primera = idAsignacion
+
+        if not autoevaluacion.guardarDocumento(idAut, idEvidencia, primera, nombreArchivo, tipo, ruta):
+            autoevaluacion.eliminarAsignaciones(idAut, idEvidencia)
+            print("\nNo se pudo guardar el documento, no se guardo nada.")
+            return
+
+        print(f"\nListo, la evidencia quedo subida y asignada a {len(elegidos)} persona(s).")
+        return True
 
     def crear(self, usuario):
         print("\nOk!! Vamos a crear una autoevaluacion...")
@@ -191,4 +328,4 @@ class Acciones:
         respuesta = input("\n¿Desea traer las condiciones con sus evidencias? (si/no): ").strip().lower()
 
         if respuesta in ("si", "sí", "s"):
-            self.condiciones(usuario, f"Autoevaluacion numero {idAutoevaluacion} - {nombrePrograma}")
+            self.condiciones(usuario, idAutoevaluacion, f"Autoevaluacion numero {idAutoevaluacion} - {nombrePrograma}")

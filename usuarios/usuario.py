@@ -1,6 +1,5 @@
 import usuarios.conexion as conexion
 
-
 connect = conexion.conectar()
 database = connect[0]
 cursor = connect[1]
@@ -21,7 +20,7 @@ class Usuario:
         self.idArea = idArea
 
     def registrar(self):
-        # El trigger cifra la clave usando @jackpot
+        # El trigger cifra la contraseña usando @jackpot
         cursor.execute("SET @jackpot = %s", (LLAVE,))
 
         sql = """INSERT INTO usuario
@@ -45,7 +44,7 @@ class Usuario:
     def identificar(self):
         cursor.execute("SET @jackpot = %s", (LLAVE,))
 
-        # Solo la clave se cifra para compararla
+        # Solo la contraseña se cifra para compararla
         sql = """SELECT u.idUsuario, u.nombreUsuario, u.correoSoySenaUsu, r.nombreRol, u.idCentro_FK
                  FROM usuario u
                  INNER JOIN rol r ON u.idRol_FK = r.idRol
@@ -54,24 +53,20 @@ class Usuario:
                    AND r.nombreRol = %s
                    AND u.estadoUsu = 'Activo'"""
 
-        
-
         datos = (self.correo, self.contrasena, ROL_CALIDAD)
 
         cursor.execute(sql, datos)
         return cursor.fetchone()
 
-    def buscarRol(self, nombreRol):
-        cursor.execute("SELECT idRol FROM rol WHERE nombreRol = %s", (nombreRol,))
-        fila = cursor.fetchone()
-        return fila[0] if fila else None
+    def listarRoles(self):
+        # Por ahora solo esta disponible el rol de Aseguramiento de la Calidad
+        cursor.execute("SELECT idRol, nombreRol FROM rol WHERE nombreRol = %s", (ROL_CALIDAD,))
+        return cursor.fetchall()
 
-    def buscarCentro(self, nombreCentro):
-        cursor.execute("SELECT idCentro FROM centro WHERE nombreCe = %s", (nombreCentro,))
-        fila = cursor.fetchone()
-        return fila[0] if fila else None
+    def listarCentros(self):
+        cursor.execute("SELECT idCentro, nombreCe FROM centro ORDER BY idCentro")
+        return cursor.fetchall()
 
-    def buscarArea(self, nombreArea):
-        cursor.execute("SELECT idArea FROM area WHERE nombreArea = %s", (nombreArea,))
-        fila = cursor.fetchone()
-        return fila[0] if fila else None
+    def listarAreas(self, idCentro):
+        cursor.execute("SELECT idArea, nombreArea FROM area WHERE idCentro_FK = %s ORDER BY idArea", (idCentro,))
+        return cursor.fetchall()
