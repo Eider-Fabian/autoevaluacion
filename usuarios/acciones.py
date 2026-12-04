@@ -1,45 +1,52 @@
 import datetime
+import re
 import usuarios.usuario as modelo
 import programas.acciones
 import autoevaluaciones.acciones
-import re
 
 
 class Acciones:
 
-
     def correoInstitucional(self, correo):
-       # @sena.edu.co (instructores y directivos) o @soy.sena.edu.co (aprendices)
-       return re.fullmatch(r"[\w.\-+]+@(soy\.)?sena\.edu\.co", correo.strip().lower()) is not None
-
+        # @sena.edu.co (instructores y directivos) o @soy.sena.edu.co (aprendices)
+        return re.fullmatch(r"[\w.\-+]+@(soy\.)?sena\.edu\.co", correo.strip().lower()) is not None
 
     def elegir(self, titulo, opciones):
-    # Muestra las opciones numeradas y devuelve el id de la que elija el usuario
+        # Muestra las opciones numeradas y devuelve el id de la que elija el usuario
         print(f"\n{titulo}")
-    
+
         for i, opcion in enumerate(opciones, start=1):
             print(f"{i} - {opcion[1]}")
-    
+
         while True:
             seleccion = input("Digita el numero de la opcion: ").strip()
-    
+
             if seleccion.isdigit():
                 seleccion = int(seleccion)
-    
+
                 if 1 <= seleccion <= len(opciones):
                     return opciones[seleccion - 1][0]
-    
+
             print("\nOpcion no valida. Intentalo nuevamente.\n")
+
     def registro(self):
         print("\nOk!! Vamos a registrarte en el sistema...")
 
         nombre = input("¿Cual es tu nombre?: ")
         tipoDocumento = input("Tipo de documento (CC, CE, PP): ").upper()
         documento = input("Digita tu número de documento: ")
-        correo = input("Digita tu correo SoySena: ")
+
+        while True:
+            correo = input("Digita tu correo institucional: ").strip()
+
+            if self.correoInstitucional(correo):
+                break
+
+            print("\nEl correo debe terminar en @sena.edu.co (instructores y directivos) o @soy.sena.edu.co (aprendices).\n")
+
         contrasena = input("Digita tu contraseña: ")
 
-        
+        # Usuario temporal, solo para consultar las listas
         usuario = modelo.Usuario('', '', '', '', '', None, None)
 
         roles = usuario.listarRoles()
@@ -47,13 +54,18 @@ class Acciones:
             print("\nNo hay roles disponibles.")
             return
         idRol = self.elegir("Elige tu rol:", roles)
-
-        centros = usuario.listarCentros()
-        if not centros:
-            print("\nNo hay centros registrados.")
-            return
-        idCentro = self.elegir("Elige el centro al que perteneces:", centros)
-
+ 
+         # Calidad General no pertenece a un centro, solo el regional lo elige
+        nombreRol = [r[1] for r in roles if r[0] == idRol][0]
+ 
+        if nombreRol == modelo.ROL_GENERAL:
+            idCentro = None
+        else:
+             centros = usuario.listarCentros()
+             if not centros:
+                 print("\nNo hay centros registrados.")
+                 return
+             idCentro = self.elegir("Elige el centro al que perteneces:", centros)
 
         usuario = modelo.Usuario(nombre, tipoDocumento, documento, correo, contrasena, idRol, idCentro)
         registro = usuario.registrar()
@@ -85,8 +97,37 @@ class Acciones:
             print("\nCorreo o contraseña incorrectos, o no tienes el rol permitido.")
 
     def proximasAcciones(self, usuario):
+        # Segun el rol (usuario[3]) se muestra un menu distinto
+        if usuario[3] == modelo.ROL_GENERAL:
+            self.menuGeneral(usuario)
+        else:
+            self.menuCalidad(usuario)
+
+    def menuGeneral(self, usuario):
         print("""
-        Acciones disponibles:
+        Acciones disponibles (Direccion General):
+        - Subir programas (1)
+        - Mostrar programas (2)
+        - Salir (3)
+        """)
+        accion = input("¿Que quieres hacer?: ").strip()
+
+        if accion == "1":
+            print("\nProximamente: subir programas")
+            self.menuGeneral(usuario)
+        elif accion == "2":
+            print("\nProximamente: mostrar programas")
+            self.menuGeneral(usuario)
+        elif accion == "3":
+            print(f"ok {usuario[1]}, hasta pronto!!")
+            return
+        else:
+            print("\nOpcion no valida")
+            self.menuGeneral(usuario)
+
+    def menuCalidad(self, usuario):
+        print("""
+        Acciones disponibles (Calidad regional):
         - Agregar registro calificado (1)
         - Crear autoevaluacion (2)
         - Renovacion Registro calificado (3)
@@ -97,23 +138,17 @@ class Acciones:
         hazAut = autoevaluaciones.acciones.Acciones()
 
         if accion == "1":
-            hazEl.registrar(usuario)
-            self.proximasAcciones(usuario)
-        elif accion == "2":
-            hazEl.listar(usuario)
-            self.proximasAcciones(usuario)
-        elif accion == "3":
             hazEl.agregarRegistro(usuario)
-            self.proximasAcciones(usuario)
-        elif accion == "4":
-            hazAut.estado(usuario)
-            self.proximasAcciones(usuario)
-        elif accion == "5":
+            self.menuCalidad(usuario)
+        elif accion == "2":
             hazAut.crear(usuario)
-            self.proximasAcciones(usuario)
-        elif accion == "6":
+            self.menuCalidad(usuario)
+        elif accion == "3":
+            print("\nProximamente: renovacion del registro calificado")
+            self.menuCalidad(usuario)
+        elif accion == "4":
             print(f"ok {usuario[1]}, hasta pronto!!")
             return
         else:
             print("\nOpcion no valida")
-            self.proximasAcciones(usuario)
+            self.menuCalidad(usuario)

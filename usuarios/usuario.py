@@ -6,6 +6,7 @@ cursor = connect[1]
 
 LLAVE = '1234-75AVdevil'
 ROL_CALIDAD = 'Profesional Aseguramiento de la Calidad'
+ROL_GENERAL = 'Aseguramiento de la calidad General'
 
 class Usuario:
 
@@ -44,26 +45,27 @@ class Usuario:
         cursor.execute("SET @jackpot = %s", (LLAVE,))
 
         # Solo la contraseña se cifra para compararla
+        # Pueden entrar los dos roles: calidad regional y direccion general
         sql = """SELECT u.idUsuario, u.nombreUsuario, u.correoSoySenaUsu, r.nombreRol, u.idCentro_FK
                  FROM usuario u
                  INNER JOIN rol r ON u.idRol_FK = r.idRol
                  WHERE u.correoSoySenaUsu = %s
                    AND u.contrasenaUsu = encriptar_dato(%s, @jackpot)
-                   AND r.nombreRol = %s
+                   AND r.nombreRol IN (%s, %s)
                    AND u.estadoUsu = 'Activo'"""
 
-        datos = (self.correo, self.contrasena, ROL_CALIDAD)
+        datos = (self.correo, self.contrasena, ROL_CALIDAD, ROL_GENERAL)
 
         cursor.execute(sql, datos)
         return cursor.fetchone()
 
     def listarRoles(self):
-        # Por ahora solo esta disponible el rol de Aseguramiento de la Calidad
-        cursor.execute("SELECT idRol, nombreRol FROM rol WHERE nombreRol = %s", (ROL_CALIDAD,))
+        # Por ahora solo estan disponibles estos dos roles
+        sql = "SELECT idRol, nombreRol FROM rol WHERE nombreRol IN (%s, %s) ORDER BY idRol"
+        cursor.execute(sql, (ROL_CALIDAD, ROL_GENERAL))
         return cursor.fetchall()
 
     def listarCentros(self):
         cursor.execute("SELECT idCentro, nombreCe FROM centro ORDER BY idCentro")
         return cursor.fetchall()
-
     
