@@ -85,4 +85,76 @@ class Acciones:
          for i, p in enumerate(lista, start=1):
             print(f"{i} - {p[1]} ({p[2]})")
 
-    
+     def elegir(self, titulo, opciones):
+        # Muestra las opciones numeradas y devuelve la que elija el usuario
+        print(f"\n{titulo}")
+
+        for i, opcion in enumerate(opciones, start=1):
+            print(f"{i} - {opcion[1]}")
+
+        while True:
+            numero = input("Digita el numero: ").strip()
+
+            if numero.isdigit() and 1 <= int(numero) <= len(opciones):
+                return opciones[int(numero) - 1]
+
+            print("Numero no valido, intenta de nuevo.")
+
+     def subir(self, usuario):
+         print("\nOk!! Vamos a subir los programas desde un archivo Excel...")
+ 
+         nombreArchivo = input("Nombre del archivo Excel (ejemplo programas2026.xlsx): ").strip()
+         ruta = input("Ruta del archivo (donde esta guardado): ").strip()
+ 
+         if nombreArchivo == "" or ruta == "":
+             print("\nEl nombre y la ruta son obligatorios, no se subio el archivo.")
+             return
+ 
+         print(f"\nArchivo recibido: {nombreArchivo}")
+         print("Ahora registra los programas que trae el archivo.")
+         print("(deja el nombre vacio para terminar)")
+ 
+         centros = modelo.Programa('', '', None).listarCentros()
+         guardados = 0
+ 
+         while True:
+             nombre = input("\nNombre del programa: ").strip()
+ 
+             if nombre == "":
+                 break
+ 
+             modalidad = self.elegir("Modalidad:", [(1, "Presencial"), (2, "Virtual"), (3, "A distancia")])[1]
+             centro = self.elegir("Centro al que pertenece:", centros)
+ 
+             programa = modelo.Programa(nombre, modalidad, centro[0])
+             registro = programa.registrar()
+ 
+             if registro[0] >= 1:
+                 guardados += 1
+                 print(f"Programa {nombre} guardado en {centro[1]}.")
+             else:
+                 print("No se pudo guardar ese programa (revisa que no este repetido).")
+
+         print(f"\nListo, se cargaron {guardados} programa(s) del archivo {nombreArchivo}.")
+
+     def listarTodos(self, usuario):
+         lista = modelo.Programa('', '', None).listarTodos()
+
+         print("\nProgramas de todos los centros:")
+
+         if not lista:
+             print("Todavia no hay programas registrados.")
+             return
+
+         centroActual = None
+         numero = 0
+
+         for p in lista:
+             if p[2] != centroActual:
+                 print(f"\n{p[2]}")
+                 centroActual = p[2]
+
+             numero += 1
+             print(f"  {numero} - {p[0]} ({p[1]})")
+
+     

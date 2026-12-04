@@ -111,12 +111,13 @@ class Acciones:
         - Salir (3)
         """)
         accion = input("¿Que quieres hacer?: ").strip()
+        hazEl = programas.acciones.Acciones()
 
         if accion == "1":
-            print("\nProximamente: subir programas")
+            hazEl.subir(usuario)
             self.menuGeneral(usuario)
         elif accion == "2":
-            print("\nProximamente: mostrar programas")
+            hazEl.listarTodos(usuario)
             self.menuGeneral(usuario)
         elif accion == "3":
             print(f"ok {usuario[1]}, hasta pronto!!")

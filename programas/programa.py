@@ -75,3 +75,17 @@ class Programa:
 
         cursor.execute(sql, (self.idCentro,))
         return cursor.fetchall()
+
+    def listarTodos(self):
+        # Programas de todos los centros (para Calidad General)
+        sql = """SELECT p.nombreProg, p.modalidadProg, c.nombreCe
+                 FROM programa p
+                 INNER JOIN centro c ON c.idCentro = p.idCentro_FK
+                 ORDER BY c.nombreCe, p.nombreProg"""
+
+        cursor.execute(sql)
+        return cursor.fetchall()
+
+    def listarCentros(self):
+        cursor.execute("SELECT idCentro, nombreCe FROM centro ORDER BY idCentro")
+        return cursor.fetchall()
