@@ -172,11 +172,29 @@ class Acciones:
 
      def mostrarProgramas(self, usuario):
         programa = modelo.Programa('', '', usuario[4])
-        lista = programa.listarConRegistro()
+
+        opcion = self.elegir("¿Que programas quieres ver?", [
+            (1, "Todos"),
+            (2, "Sin registro calificado"),
+            (3, "Con registro calificado"),
+            (4, "Pendientes de autoevaluacion (con registro y sin autoevaluacion)"),
+            (5, "Con autoevaluacion"),
+        ])
+
+        if opcion[0] == 1:
+            lista = programa.listarFiltrado()
+        elif opcion[0] == 2:
+            lista = programa.listarFiltrado(conRegistro=False)
+        elif opcion[0] == 3:
+            lista = programa.listarFiltrado(conRegistro=True)
+        elif opcion[0] == 4:
+            lista = programa.listarFiltrado(conRegistro=True, conAutoevaluacion=False)
+        else:
+            lista = programa.listarFiltrado(conAutoevaluacion=True)
 
         print("\nProgramas de formacion de tu centro:")
         if not lista:
-            print("Todavia no hay programas registrados.")
+            print("No hay programas con ese filtro.")
             return
 
         for i, p in enumerate(lista, start=1):
@@ -184,5 +202,3 @@ class Acciones:
                 print(f"{i} - {p[1]}: SI tiene registro calificado (No. {p[2]})")
             else:
                 print(f"{i} - {p[1]}: NO tiene registro calificado")
-
-     
