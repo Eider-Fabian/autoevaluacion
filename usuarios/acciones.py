@@ -100,8 +100,10 @@ class Acciones:
         # Segun el rol (usuario[3]) se muestra un menu distinto
         if usuario[3] == modelo.ROL_GENERAL:
             self.menuGeneral(usuario)
-        else:
+        elif usuario[3] == modelo.ROL_CALIDAD:
             self.menuCalidad(usuario)
+        else:
+            self.menuEvaluador(usuario)
 
     def menuGeneral(self, usuario):
         print("""
@@ -129,27 +131,54 @@ class Acciones:
     def menuCalidad(self, usuario):
         print("""
         Acciones disponibles (Calidad regional):
-        - Agregar registro calificado (1)
-        - Crear autoevaluacion (2)
-        - Renovacion Registro calificado (3)
-        - Salir (4)
+        - Programas de formacion (1)
+        - Agregar registro calificado (2)
+        - Crear autoevaluacion (3)
+        - Renovacion Registro calificado (4)
+        - Salir (5)
         """)
         accion = input("¿Que quieres hacer?: ").strip()
         hazEl = programas.acciones.Acciones()
         hazAut = autoevaluaciones.acciones.Acciones()
 
         if accion == "1":
-            hazEl.agregarRegistro(usuario)
+            hazEl.mostrarProgramas(usuario)
             self.menuCalidad(usuario)
         elif accion == "2":
-            hazAut.crear(usuario)
+            hazEl.agregarRegistro(usuario)
             self.menuCalidad(usuario)
         elif accion == "3":
-            print("\nProximamente: renovacion del registro calificado")
+            hazAut.crear(usuario)
             self.menuCalidad(usuario)
         elif accion == "4":
+            hazAut.renovar(usuario)
+            self.menuCalidad(usuario)
+        elif accion == "5":
             print(f"ok {usuario[1]}, hasta pronto!!")
             return
         else:
             print("\nOpcion no valida")
             self.menuCalidad(usuario)
+
+    def menuEvaluador(self, usuario):
+        print(f"""
+        Acciones disponibles ({usuario[3]}):
+        - Mis asignaciones (1)
+        - Calificar evidencias (2)
+        - Salir (3)
+        """)
+        accion = input("¿Que quieres hacer?: ").strip()
+        hazAut = autoevaluaciones.acciones.Acciones()
+
+        if accion == "1":
+            hazAut.misAsignaciones(usuario)
+            self.menuEvaluador(usuario)
+        elif accion == "2":
+            hazAut.calificar(usuario)
+            self.menuEvaluador(usuario)
+        elif accion == "3":
+            print(f"ok {usuario[1]}, hasta pronto!!")
+            return
+        else:
+            print("\nOpcion no valida")
+            self.menuEvaluador(usuario)

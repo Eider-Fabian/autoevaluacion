@@ -76,6 +76,31 @@ class Programa:
         cursor.execute(sql, (self.idCentro,))
         return cursor.fetchall()
 
+    def listarConRegistro(self):
+        # Programas del centro y su registro calificado mas reciente (si lo tienen)
+        sql = """SELECT p.idPrograma, p.nombreProg, rc.numeroResolucionRC
+                 FROM programa p
+                 LEFT JOIN registrocalificado rc ON rc.idPrograma_FK = p.idPrograma
+                      AND rc.fechaResolucionRC = (SELECT MAX(r2.fechaResolucionRC)
+                                                  FROM registrocalificado r2
+                                                  WHERE r2.idPrograma_FK = p.idPrograma)
+                 WHERE p.idCentro_FK = %s
+                 ORDER BY p.nombreProg"""
+
+        cursor.execute(sql, (self.idCentro,))
+        return cursor.fetchall()
+
+    def fechasRegistro(self, idPrograma):
+        # Lee las fechas que la base calcula sola a partir de la fecha de inicio
+        sql = """SELECT fechaRenovacionRC, fechaPrimeraAutoRC, fechaSegundaAutoRC
+                 FROM registrocalificado
+                 WHERE idPrograma_FK = %s
+                 ORDER BY idRegistroCal DESC
+                 LIMIT 1"""
+
+        cursor.execute(sql, (idPrograma,))
+        return cursor.fetchone()
+
     def listarTodos(self):
         # Programas de todos los centros (para Calidad General)
         sql = """SELECT p.nombreProg, p.modalidadProg, c.nombreCe

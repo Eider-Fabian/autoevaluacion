@@ -159,41 +159,31 @@ class Acciones:
                 return True
 
     def elegirPersonas(self, nombreRol, personas):
-        # Devuelve los ids de las personas que el usuario marque
-        print(f"\nPersonas con el rol {nombreRol} en tu centro:")
-
-        for i, p in enumerate(personas, start=1):
-            print(f"{i} - {p[1]} ({p[2]})")
-
-        print("\nEscribe los numeros separados por coma (ejemplo 1,3),")
-        print("'todos' para marcar a todos, 'area' para marcar a los de un area,")
-        print("o deja vacio para no marcar a nadie de este rol.")
-
-        while True:
-            texto = input("Marcar: ").strip().lower()
-
-            if texto == "":
-                return []
-
-            if texto == "todos":
-                return [p[0] for p in personas]
-
-            if texto == "area":
-                areas = []
-
-                for p in personas:
-                    if (p[3], p[2]) not in areas:
-                        areas.append((p[3], p[2]))
-
-                area = self.elegir("Elige el area:", areas)
-                return [p[0] for p in personas if p[3] == area[0]]
-
-            partes = [x.strip() for x in texto.split(",")]
-
-            if all(x.isdigit() and 1 <= int(x) <= len(personas) for x in partes):
-                return list(dict.fromkeys(personas[int(x) - 1][0] for x in partes))
-
-            print("Escribe numeros de la lista, 'todos' o 'area'.")
+            # Devuelve los ids de las personas que el usuario marque
+            print(f"\nPersonas con el rol {nombreRol} en tu centro:")
+    
+            for i, p in enumerate(personas, start=1):
+                print(f"{i} - {p[1]}")
+    
+            print("\nEscribe los numeros separados por coma (ejemplo 1,3),")
+            print("'todos' para marcar a todos,")
+            print("o deja vacio para no marcar a nadie de este rol.")
+    
+            while True:
+                texto = input("Marcar: ").strip().lower()
+    
+                if texto == "":
+                    return []
+    
+                if texto == "todos":
+                    return [p[0] for p in personas]
+    
+                partes = [x.strip() for x in texto.split(",")]
+    
+                if all(x.isdigit() and 1 <= int(x) <= len(personas) for x in partes):
+                    return list(dict.fromkeys(personas[int(x) - 1][0] for x in partes))
+    
+                print("Escribe numeros de la lista o 'todos'.")
 
     def subirYAsignar(self, usuario, idAut, idEvidencia, nombreEvidencia):
         autoevaluacion = modelo.Autoevaluacion(usuario[4], usuario[0])
@@ -220,33 +210,25 @@ class Acciones:
             return
 
         print("\n--- Quien califica esta evidencia ---")
-        print("(deja el correo vacio para terminar)")
+
+        roles = autoevaluacion.rolesDeEvidencia(idEvidencia)
+
+        if not roles:
+            print("\nEsta evidencia no tiene roles asignados para calificar, no se guardo la evidencia.")
+            return
 
         elegidos = []   # ids de las personas que califican
 
-        while True:
-            correo = input("\nCorreo de la persona que califica: ").strip()
+        for rol in roles:
+            personas = autoevaluacion.personasDelRol(rol[0])
 
-            if correo == "":
-                break
-
-            persona = autoevaluacion.buscarUsuario(correo)
-
-            if persona is None:
-                print("No hay un usuario activo con ese correo en tu centro, intenta de nuevo.")
+            if not personas:
+                print(f"\nNo hay personas activas con el rol {rol[1]} en tu centro.")
                 continue
 
-            if persona[0] in elegidos:
-                print(f"{persona[1]} ya esta marcada para esta evidencia.")
-                continue
-
-            elegidos.append(persona[0])
-            print(f"Se agrego a {persona[1]}.")
-
-            otra = input("¿Agregar a otra persona? (si/no): ").strip().lower()
-
-            if otra not in ("si", "sí", "s"):
-                break
+            for idPersona in self.elegirPersonas(rol[1], personas):
+                if idPersona not in elegidos:
+                    elegidos.append(idPersona)
         if len(elegidos) == 0:
             print("\nNo se marco a nadie, no se guardo la evidencia.")
             return
@@ -329,3 +311,184 @@ class Acciones:
 
         if respuesta in ("si", "sí", "s"):
             self.condiciones(usuario, idAutoevaluacion, f"Autoevaluacion numero {idAutoevaluacion} - {nombrePrograma}")
+
+        def renovar(self, usuario):
+         print("\nOk!! Vamos a revisar la renovacion del registro calificado...")
+
+        autoevaluacion = modelo.Autoevaluacion(usuario[4], usuario[0])
+        programas = autoevaluacion.listarProgramas()
+
+        if not programas:
+            print("\nTu centro todavia no tiene programas registrados.")
+            return
+
+        programa = self.elegir("Elige el programa:", programas)
+        idPrograma = programa[0]
+        nombrePrograma = programa[1]
+
+        registro = autoevaluacion.registroDelPrograma(idPrograma)
+
+        if registro is None:
+            print(f"\n{nombrePrograma} no tiene registro calificado, agregalo primero (opcion 2 del menu).")
+            return
+
+        resolucion, fechaRes, fechaVen, fechaAut = registro
+        renovacion = autoevaluacion.fechaRenovacion(idPrograma)
+        dias = (renovacion - datetime.date.today()).days
+
+        print(f"\nRegistro calificado de {nombrePrograma}:")
+        print(f"  Resolucion: {resolucion}")
+        print(f"  Fecha de inicio: {fechaRes.strftime('%d/%m/%Y')}")
+        print(f"  Fecha de renovacion: {renovacion.strftime('%d/%m/%Y')}")
+
+        if dias >= 0:
+            print(f"  Faltan {dias} dias para la renovacion")
+        else:
+            print(f"  La renovacion se vencio hace {-dias} dias")
+
+        ultima = autoevaluacion.ultimaAutoevaluacion(idPrograma)
+
+        if ultima is None:
+            print("\nEste programa todavia no tiene autoevaluacion, creala primero (opcion 3 del menu).")
+            return
+
+        idAut, estadoAut = ultima
+        print(f"\nAutoevaluacion numero {idAut} - {estadoAut}")
+
+        condicion = autoevaluacion.primeraCondicion()
+
+        if condicion is None:
+            print("\nNo hay condiciones registradas.")
+            return
+
+        print(f"\nCondicion {condicion[0]}: {condicion[1]}")
+
+        evidenciaActual = None
+
+        for e in autoevaluacion.evidenciasConDocumentos(condicion[0], idAut):
+            idEvidencia, nombreEvidencia, archivo, tipo, fechaCarga = e
+
+            if idEvidencia != evidenciaActual:
+                if len(nombreEvidencia) > 90:
+                    nombreEvidencia = nombreEvidencia[:90] + "..."
+                print(f"  Evidencia: {nombreEvidencia}")
+                evidenciaActual = idEvidencia
+
+            if archivo is None:
+                print("     Sin documento subido")
+            else:
+                print(f"     Documento: {archivo} ({tipo}) subido el {fechaCarga.strftime('%d/%m/%Y')}")
+
+    def misAsignaciones(self, usuario):
+        autoevaluacion = modelo.Autoevaluacion(usuario[4], usuario[0])
+        filas = autoevaluacion.misAsignaciones()
+
+        if not filas:
+            print("\nTodavia no tienes evidencias asignadas.")
+            return
+
+        print("\nEvidencias que te asignaron:")
+
+        autoActual = None
+        condicionActual = None
+
+        for f in filas:
+            nombreProg, idAut, idCondicion, nombreCondi, nombreEvidencia, archivo, tipo, limite, estado = f
+
+            if idAut != autoActual:
+                print(f"\nAutoevaluacion numero {idAut} - {nombreProg}")
+                autoActual = idAut
+                condicionActual = None
+
+            if idCondicion != condicionActual:
+                print(f"\n  Condicion {idCondicion}: {nombreCondi}")
+                condicionActual = idCondicion
+
+            if len(nombreEvidencia) > 90:
+                nombreEvidencia = nombreEvidencia[:90] + "..."
+
+            print(f"    Evidencia: {nombreEvidencia}")
+
+            if archivo is None:
+                print("       Documento: sin documento subido")
+            else:
+                print(f"       Documento: {archivo} ({tipo})")
+
+            print(f"       Estado: {estado} | limite {limite.strftime('%d/%m/%Y')}")
+
+    def gradoCumplimiento(self, nota):
+        # Escala de valoracion del grado de cumplimiento (1 a 5)
+        if nota < 3.0:
+            return "No se cumple"
+        elif nota < 3.5:
+            return "Insatisfactoriamente"
+        elif nota < 4.0:
+            return "Aceptablemente"
+        elif nota < 4.5:
+            return "Alto grado"
+        else:
+            return "Plenamente"
+
+    def calificar(self, usuario):
+        autoevaluacion = modelo.Autoevaluacion(usuario[4], usuario[0])
+        filas = autoevaluacion.pendientesDeCalificar()
+
+        if not filas:
+            print("\nNo tienes evidencias pendientes por calificar.")
+            return
+
+        opciones = []
+
+        for f in filas:
+            nombre = f[3] if len(f[3]) <= 80 else f[3][:80] + "..."
+            opciones.append((f[0], f"Condicion {f[1]} - {nombre}"))
+
+        opciones.append((0, "Volver"))
+
+        eleccion = self.elegir("Evidencias pendientes por calificar:", opciones)
+
+        if eleccion[0] == 0:
+            return
+
+        fila = [f for f in filas if f[0] == eleccion[0]][0]
+        idAsignacion, idCondicion, nombreCondi, nombreEvidencia, idDoc, archivo, tipo, ruta, nombreProg, idAut = fila
+
+        print(f"\nAutoevaluacion numero {idAut} - {nombreProg}")
+        print(f"Condicion {idCondicion}: {nombreCondi}")
+        print(f"Evidencia: {nombreEvidencia}")
+
+        if idDoc is None:
+            print("\nEsta evidencia todavia no tiene documento subido, no se puede calificar.")
+            return
+
+        print(f"Documento: {archivo} ({tipo})")
+        print(f"Ruta: {ruta}")
+
+        while True:
+            texto = input("\nNota (de 0 a 5, ejemplo 4.5): ").strip().replace(",", ".")
+
+            try:
+                nota = float(texto)
+            except ValueError:
+                nota = None
+
+            if nota is not None and 0 <= nota <= 5:
+                break
+
+            print("Nota no valida, escribe un numero entre 0 y 5.")
+
+        nota = round(nota, 2)
+        comentario = input("Comentario u observaciones: ").strip()
+
+        print(f"\nNota: {nota} - {self.gradoCumplimiento(nota)}")
+
+        respuesta = input("¿Guardar la calificacion? (si/no): ").strip().lower()
+
+        if respuesta not in ("si", "sí", "s"):
+            print("\nNo se guardo la calificacion.")
+            return
+
+        if autoevaluacion.calificar(idAsignacion, idDoc, nota, comentario):
+            print("\nListo, la calificacion quedo guardada.")
+        else:
+            print("\nNo se pudo guardar la calificacion!!")

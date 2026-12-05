@@ -45,25 +45,23 @@ class Usuario:
         cursor.execute("SET @jackpot = %s", (LLAVE,))
 
         # Solo la contraseña se cifra para compararla
-        # Pueden entrar los dos roles: calidad regional y direccion general
+        # Pueden entrar todos los roles (los que califican tambien)
         sql = """SELECT u.idUsuario, u.nombreUsuario, u.correoSoySenaUsu, r.nombreRol, u.idCentro_FK
                  FROM usuario u
                  INNER JOIN rol r ON u.idRol_FK = r.idRol
                  WHERE u.correoSoySenaUsu = %s
                    AND u.contrasenaUsu = encriptar_dato(%s, @jackpot)
-                   AND r.nombreRol IN (%s, %s)
                    AND u.estadoUsu = 'Activo'"""
 
-        datos = (self.correo, self.contrasena, ROL_CALIDAD, ROL_GENERAL)
+        datos = (self.correo, self.contrasena)
 
         cursor.execute(sql, datos)
         return cursor.fetchone()
 
     def listarRoles(self):
-        # Por ahora solo estan disponibles estos dos roles
-        sql = "SELECT idRol, nombreRol FROM rol WHERE nombreRol IN (%s, %s) ORDER BY idRol"
-        cursor.execute(sql, (ROL_CALIDAD, ROL_GENERAL))
-        return cursor.fetchall()
+           sql = "SELECT idRol, nombreRol FROM rol ORDER BY idRol"
+           cursor.execute(sql)
+           return cursor.fetchall()
 
     def listarCentros(self):
         cursor.execute("SELECT idCentro, nombreCe FROM centro ORDER BY idCentro")

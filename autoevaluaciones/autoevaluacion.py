@@ -26,6 +26,32 @@ class Autoevaluacion:
         cursor.execute(sql, (idPrograma,))
         return cursor.fetchone()
 
+    def fechaRenovacion(self, idPrograma):
+        # Fecha de renovacion del registro calificado mas reciente (la calcula la base)
+        sql = """SELECT fechaRenovacionRC
+                 FROM registrocalificado
+                 WHERE idPrograma_FK = %s
+                 ORDER BY fechaResolucionRC DESC
+                 LIMIT 1"""
+        cursor.execute(sql, (idPrograma,))
+        fila = cursor.fetchone()
+        return fila[0] if fila else None
+
+    def primeraCondicion(self):
+        cursor.execute("SELECT idCondiciones, nombreCondi FROM condiciones ORDER BY idCondiciones LIMIT 1")
+        return cursor.fetchone()
+
+    def evidenciasConDocumentos(self, idCondicion, idAutoevaluacion):
+        # Evidencias de la condicion con los documentos que se subieron en esa autoevaluacion
+        sql = """SELECT e.idIEvidencias, e.nombreEvidencia, d.nombreArchivo, d.tipoEvidencia, d.fechaCarga
+                 FROM evidencias e
+                 LEFT JOIN evidenciasdocumentales d
+                        ON d.idEvidencia_FK = e.idIEvidencias AND d.idAutoevaluacion = %s
+                 WHERE e.idCondicion_FK = %s
+                 ORDER BY e.idIEvidencias"""
+        cursor.execute(sql, (idAutoevaluacion, idCondicion))
+        return cursor.fetchall()
+
     def ultimaAutoevaluacion(self, idPrograma):
         # Autoevaluacion mas reciente del programa (por responsable o por asignaciones)
         sql = """SELECT a.idAutoevaluacion, a.estadoAut
@@ -57,10 +83,10 @@ class Autoevaluacion:
         # Deja guardado de que programa es la autoevaluacion y quien la creo
         sql = """INSERT INTO responsabilidad
                  (idasignador_FK, idasignado_FK, fechaInicioResp, fechaFinResp,
-                  idAutoevaluacion_FK, idPrograma_FK, idCentro_FK, idAreaAsignada_FK)
+                  idAutoevaluacion_FK, idPrograma_FK, idCentro_FK)
                  SELECT u.idUsuario, u.idUsuario, NOW(),
                         (SELECT fechaFinAut FROM autoevaluacion WHERE idAutoevaluacion = %s),
-                        %s, %s, u.idCentro_FK, u.idArea_FK
+                        %s, %s, u.idCentro_FK
                  FROM usuario u
                  WHERE u.idUsuario = %s"""
 
@@ -75,6 +101,12 @@ class Autoevaluacion:
     def eliminar(self, idAutoevaluacion):
         cursor.execute("DELETE FROM autoevaluacion WHERE idAutoevaluacion = %s", (idAutoevaluacion,))
         database.commit()
+
+    def eliminarAsignaciones(self, idAutoevaluacion, idEvidencia):
+     sql = """DELETE FROM asignaciondeevidencias
+              WHERE idAutoevaluacion_FK = %s AND idIEvidencia_FK = %s"""
+     cursor.execute(sql, (idAutoevaluacion, idEvidencia))
+     database.commit()
 
     def estadoProgramas(self):
         # Por cada programa: su registro calificado mas reciente y su autoevaluacion mas reciente
@@ -147,41 +179,47 @@ class Autoevaluacion:
         return cursor.fetchall()
 
     def personasDelRol(self, idRol):
-        # Personas activas de ese rol en el centro, con su area
-        sql = """SELECT u.idUsuario, u.nombreUsuario, IFNULL(ar.nombreArea, 'sin area'), u.idArea_FK
-                 FROM usuario u
-                 LEFT JOIN area ar ON ar.idArea = u.idArea_FK
-                 WHERE u.idRol_FK = %s AND u.idCentro_FK = %s AND u.estadoUsu = 'Activo'
-                 ORDER BY ar.nombreArea, u.nombreUsuario"""
-        cursor.execute(sql, (idRol, self.idCentro))
-        return cursor.fetchall()
+         # Personas activas de ese rol en el centro
+         sql = """SELECT u.idUsuario, u.nombreUsuario
+                  FROM usuario u
+                  WHERE u.idRol_FK = %s AND u.idCentro_FK = %s AND u.estadoUsu = 'Activo'
+                  ORDER BY u.nombreUsuario"""
+         cursor.execute(sql, (idRol, self.idCentro))
+         return cursor.fetchall()
+ 
+    def rolesDeEvidencia(self, idEvidencia):
+       # Roles que califican esa evidencia (tabla evidencia_rol)
+       sql = """SELECT r.idRol, r.nombreRol
+                FROM evidencia_rol er
+                INNER JOIN rol r ON r.idRol = er.idRol_FK
+                WHERE er.idEvidencia_FK = %s
+                ORDER BY r.nombreRol"""
+       cursor.execute(sql, (idEvidencia,))
+       return cursor.fetchall()
+    
 
     def asignarEvidencia(self, idAutoevaluacion, idPrograma, idEvidencia, idAsignado):
-        # Una asignacion para una persona. Devuelve el id de la asignacion (0 si fallo)
-        # El area es la guardada para la autoevaluacion (o la de quien la crea)
-        sql = """INSERT INTO asignaciondeevidencias
-                 (IdUsuarioasignador_FK, idUsuarioasignado_FK, idIEvidencia_FK, idCondicion_FK,
-                  idArea_FK, idPrograma, InicioAsig, limiteAsig, estadoAsig, idAutoevaluacion_FK)
-                 SELECT %s, %s, e.idIEvidencias, e.idCondicion_FK,
-                        COALESCE((SELECT r.idAreaAsignada_FK FROM responsabilidad r
-                                  WHERE r.idAutoevaluacion_FK = %s LIMIT 1), cal.idArea_FK),
-                        %s, CURDATE(),
-                        (SELECT DATE(a.fechaFinAut) FROM autoevaluacion a WHERE a.idAutoevaluacion = %s),
-                        'Asignado', %s
-                 FROM evidencias e
-                 INNER JOIN usuario cal ON cal.idUsuario = %s
-                 WHERE e.idIEvidencias = %s"""
-
-        datos = (self.idUsuario, idAsignado, idAutoevaluacion, idPrograma,
-                 idAutoevaluacion, idAutoevaluacion, self.idUsuario, idEvidencia)
-
-        try:
-            cursor.execute(sql, datos)
-            database.commit()
-            return cursor.lastrowid if cursor.rowcount >= 1 else 0
-        except Exception as e:
-            print(e)
-            return 0
+           # Una asignacion para una persona. Devuelve el id de la asignacion (0 si fallo)
+           sql = """INSERT INTO asignaciondeevidencias
+                    (IdUsuarioasignador_FK, idUsuarioasignado_FK, idIEvidencia_FK, idCondicion_FK,
+                     idPrograma, InicioAsig, limiteAsig, estadoAsig, idAutoevaluacion_FK)
+                    SELECT %s, %s, e.idIEvidencias, e.idCondicion_FK,
+                           %s, CURDATE(),
+                           (SELECT DATE(a.fechaFinAut) FROM autoevaluacion a WHERE a.idAutoevaluacion = %s),
+                           'Asignado', %s
+                    FROM evidencias e
+                    WHERE e.idIEvidencias = %s"""
+   
+           datos = (self.idUsuario, idAsignado, idPrograma,
+                    idAutoevaluacion, idAutoevaluacion, idEvidencia)
+   
+           try:
+               cursor.execute(sql, datos)
+               database.commit()
+               return cursor.lastrowid if cursor.rowcount >= 1 else 0
+           except Exception as e:
+               print(e)
+               return 0
 
     def guardarDocumento(self, idAutoevaluacion, idEvidencia, idAsignacion, nombreArchivo, tipo, ruta):
         sql = """INSERT INTO evidenciasdocumentales
@@ -203,3 +241,53 @@ class Autoevaluacion:
                  WHERE correoSoySenaUsu = %s AND idCentro_FK = %s AND estadoUsu = 'Activo'"""
         cursor.execute(sql, (correo, self.idCentro))
         return cursor.fetchone()
+
+    def misAsignaciones(self):
+    # Evidencias asignadas al usuario que inicio sesion, con el documento subido
+     sql = """SELECT p.nombreProg, asg.idAutoevaluacion_FK, c.idCondiciones, c.nombreCondi,
+                     e.nombreEvidencia, d.nombreArchivo, d.tipoEvidencia,
+                     asg.limiteAsig, asg.estadoAsig
+              FROM asignaciondeevidencias asg
+              INNER JOIN programa p ON p.idPrograma = asg.idPrograma
+              INNER JOIN condiciones c ON c.idCondiciones = asg.idCondicion_FK
+              INNER JOIN evidencias e ON e.idIEvidencias = asg.idIEvidencia_FK
+              LEFT JOIN evidenciasdocumentales d
+                     ON d.idEvidencia_FK = e.idIEvidencias
+                    AND d.idAutoevaluacion = asg.idAutoevaluacion_FK
+              WHERE asg.idUsuarioasignado_FK = %s
+              ORDER BY asg.idAutoevaluacion_FK, c.idCondiciones, e.idIEvidencias"""
+     cursor.execute(sql, (self.idUsuario,))
+     return cursor.fetchall()
+
+    def pendientesDeCalificar(self):
+        # Evidencias asignadas al usuario que todavia no ha calificado, con su documento
+        sql = """SELECT asg.idAsignacion, c.idCondiciones, c.nombreCondi, e.nombreEvidencia,
+                        d.idEvidenciaDoc, d.nombreArchivo, d.tipoEvidencia, d.rutaArchivo,
+                        p.nombreProg, asg.idAutoevaluacion_FK
+                 FROM asignaciondeevidencias asg
+                 INNER JOIN programa p ON p.idPrograma = asg.idPrograma
+                 INNER JOIN condiciones c ON c.idCondiciones = asg.idCondicion_FK
+                 INNER JOIN evidencias e ON e.idIEvidencias = asg.idIEvidencia_FK
+                 LEFT JOIN evidenciasdocumentales d
+                        ON d.idEvidencia_FK = e.idIEvidencias
+                       AND d.idAutoevaluacion = asg.idAutoevaluacion_FK
+                 WHERE asg.idUsuarioasignado_FK = %s AND asg.estadoAsig = 'Asignado'
+                 ORDER BY asg.idAutoevaluacion_FK, c.idCondiciones, e.idIEvidencias"""
+        cursor.execute(sql, (self.idUsuario,))
+        return cursor.fetchall()
+
+    def calificar(self, idAsignacion, idDocumento, nota, comentario):
+        # Guarda la nota de esta persona y marca su asignacion como calificada
+        sql = """INSERT INTO resultado (idEvidencias_FK, resultadoCalif, comentarioCalif, idAsignacion_FK)
+                 VALUES (%s, %s, %s, %s)"""
+
+        try:
+            cursor.execute(sql, (idDocumento, nota, comentario, idAsignacion))
+            cursor.execute("""UPDATE asignaciondeevidencias SET estadoAsig = 'Calificado'
+                              WHERE idAsignacion = %s AND idUsuarioasignado_FK = %s""",
+                           (idAsignacion, self.idUsuario))
+            database.commit()
+            return True
+        except Exception as e:
+            print(e)
+            return False

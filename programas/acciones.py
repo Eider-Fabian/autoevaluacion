@@ -29,8 +29,21 @@ class Acciones:
             return
 
         if programa.agregarRegistroCalificado(idPrograma, numeroregistro, fechaResolucion) >= 1:
-            print("\nPerfecto, registro calificado agregado con vigencia de 7 años.")
-            print("La autoevaluacion se debe hacer a los 2 años y medio.")
+            renovacion, primera, segunda = programa.fechasRegistro(idPrograma)
+            dias = (renovacion - datetime.date.today()).days
+
+            print("\nPerfecto, registro calificado agregado.")
+            print(f"  Numero de registro: {numeroregistro}")
+            print(f"  Fecha de inicio: {fechaResolucion.strftime('%d/%m/%Y')}")
+            print(f"  Fecha de renovacion: {renovacion.strftime('%d/%m/%Y')}")
+
+            if dias >= 0:
+                print(f"  Faltan {dias} dias para la renovacion")
+            else:
+                print(f"  La renovacion se vencio hace {-dias} dias")
+
+            print(f"  Primera autoevaluacion: {primera.strftime('%d/%m/%Y')}")
+            print(f"  Segunda autoevaluacion: {segunda.strftime('%d/%m/%Y')}")
         else:
             print("\nNo se pudo agregar el registro calificado!!")
 
@@ -156,5 +169,20 @@ class Acciones:
 
              numero += 1
              print(f"  {numero} - {p[0]} ({p[1]})")
+
+     def mostrarProgramas(self, usuario):
+        programa = modelo.Programa('', '', usuario[4])
+        lista = programa.listarConRegistro()
+
+        print("\nProgramas de formacion de tu centro:")
+        if not lista:
+            print("Todavia no hay programas registrados.")
+            return
+
+        for i, p in enumerate(lista, start=1):
+            if p[2]:
+                print(f"{i} - {p[1]}: SI tiene registro calificado (No. {p[2]})")
+            else:
+                print(f"{i} - {p[1]}: NO tiene registro calificado")
 
      
