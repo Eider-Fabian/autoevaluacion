@@ -90,6 +90,27 @@ class Programa:
         cursor.execute(sql, (self.idCentro,))
         return cursor.fetchall()
 
+    def listarFiltrado(self, conRegistro=None, conAutoevaluacion=None):
+       # None = no filtrar, True = que si tenga, False = que no tenga
+       sql = """SELECT p.idPrograma, p.nombreProg, rc.numeroResolucionRC
+                FROM programa p
+                LEFT JOIN registrocalificado rc ON rc.idPrograma_FK = p.idPrograma
+                     AND rc.fechaResolucionRC = (SELECT MAX(r2.fechaResolucionRC)
+                                                 FROM registrocalificado r2
+                                                 WHERE r2.idPrograma_FK = p.idPrograma)
+                WHERE p.idCentro_FK = %s"""
+       if conRegistro is True:
+           sql += " AND rc.numeroResolucionRC IS NOT NULL"
+       elif conRegistro is False:
+           sql += " AND rc.numeroResolucionRC IS NULL"
+       if conAutoevaluacion is True:
+           sql += " AND EXISTS (SELECT 1 FROM responsabilidad r WHERE r.idPrograma_FK = p.idPrograma)"
+       elif conAutoevaluacion is False:
+           sql += " AND NOT EXISTS (SELECT 1 FROM responsabilidad r WHERE r.idPrograma_FK = p.idPrograma)"
+       sql += " ORDER BY p.nombreProg"
+       cursor.execute(sql, (self.idCentro,))
+       return cursor.fetchall()
+    
     def fechasRegistro(self, idPrograma):
         # Lee las fechas que la base calcula sola a partir de la fecha de inicio
         sql = """SELECT fechaRenovacionRC, fechaPrimeraAutoRC, fechaSegundaAutoRC
@@ -114,3 +135,5 @@ class Programa:
     def listarCentros(self):
         cursor.execute("SELECT idCentro, nombreCe FROM centro ORDER BY idCentro")
         return cursor.fetchall()
+
+    
