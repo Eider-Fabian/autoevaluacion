@@ -135,7 +135,8 @@ class Acciones:
         - Agregar registro calificado (2)
         - Crear autoevaluacion (3)
         - Renovacion Registro calificado (4)
-        - Salir (5)
+        - Asignar programas a mi centro (5)
+        - Salir (6)
         """)
         accion = input("¿Que quieres hacer?: ").strip()
         hazEl = programas.acciones.Acciones()
@@ -154,6 +155,9 @@ class Acciones:
             hazAut.renovar(usuario)
             self.menuCalidad(usuario)
         elif accion == "5":
+            hazEl.tomarPrograma(usuario)
+            self.menuCalidad(usuario)
+        elif accion == "6":
             print(f"ok {usuario[1]}, hasta pronto!!")
             return
         else:

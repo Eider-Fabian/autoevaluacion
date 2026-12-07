@@ -136,4 +136,59 @@ class Programa:
         cursor.execute("SELECT idCentro, nombreCe FROM centro ORDER BY idCentro")
         return cursor.fetchall()
 
+    def registrarSoloNombre(self):
+        # La direccion general solo registra el nombre (catalogo nacional, sin centro ni modalidad)
+        sql = """INSERT INTO programa (nombreProg)
+                 SELECT %s FROM DUAL
+                 WHERE NOT EXISTS (SELECT 1 FROM programa
+                                   WHERE nombreProg = %s AND idCentro_FK IS NULL)"""
+
+        try:
+            cursor.execute(sql, (self.nombre, self.nombre))
+            database.commit()
+            result = [cursor.rowcount, self]
+        except Exception as e:
+            print(e)
+            result = [0, self]
+
+        return result
+
+    def listarSinCentro(self):
+        # Programas del catalogo nacional que mi centro todavia no tiene
+        sql = """SELECT p.idPrograma, p.nombreProg
+                 FROM programa p
+                 WHERE p.idCentro_FK IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM programa q
+                                   WHERE q.nombreProg = p.nombreProg AND q.idCentro_FK = %s)
+                 ORDER BY p.nombreProg"""
+
+        cursor.execute(sql, (self.idCentro,))
+        return cursor.fetchall()
+
+    def tomarPrograma(self, idPrograma, modalidad):
+        # Crea el programa en mi centro a partir del catalogo nacional (el catalogo queda disponible para otros centros)
+        sql = """INSERT INTO programa (nombreProg, modalidadProg, idDireccion_FK, idCentro_FK)
+                 SELECT p.nombreProg, %s, c.idDireccionNacional_FK, c.idCentro
+                 FROM programa p
+                 INNER JOIN centro c ON c.idCentro = %s
+                 WHERE p.idPrograma = %s AND p.idCentro_FK IS NULL"""
+
+        try:
+            cursor.execute(sql, (modalidad, self.idCentro, idPrograma))
+            database.commit()
+            return cursor.rowcount
+        except Exception as e:
+            print(e)
+            return 0
+
+    def listarTodos(self):
+        # Programas de todos los centros (para Calidad General), incluido el catalogo nacional
+        sql = """SELECT p.nombreProg, p.modalidadProg, IFNULL(c.nombreCe, 'Catalogo nacional (sin centro)')
+                 FROM programa p
+                 LEFT JOIN centro c ON c.idCentro = p.idCentro_FK
+                 ORDER BY c.nombreCe, p.nombreProg"""
+
+        cursor.execute(sql)
+        return cursor.fetchall()
+
     

@@ -115,36 +115,32 @@ class Acciones:
 
      def subir(self, usuario):
          print("\nOk!! Vamos a subir los programas desde un archivo Excel...")
- 
+
          nombreArchivo = input("Nombre del archivo Excel (ejemplo programas2026.xlsx): ").strip()
          ruta = input("Ruta del archivo (donde esta guardado): ").strip()
- 
+
          if nombreArchivo == "" or ruta == "":
              print("\nEl nombre y la ruta son obligatorios, no se subio el archivo.")
              return
- 
+
          print(f"\nArchivo recibido: {nombreArchivo}")
          print("Ahora registra los programas que trae el archivo.")
          print("(deja el nombre vacio para terminar)")
- 
-         centros = modelo.Programa('', '', None).listarCentros()
+
          guardados = 0
- 
+
          while True:
              nombre = input("\nNombre del programa: ").strip()
- 
+
              if nombre == "":
                  break
- 
-             modalidad = self.elegir("Modalidad:", [(1, "Presencial"), (2, "Virtual"), (3, "A distancia")])[1]
-             centro = self.elegir("Centro al que pertenece:", centros)
- 
-             programa = modelo.Programa(nombre, modalidad, centro[0])
-             registro = programa.registrar()
- 
+
+             programa = modelo.Programa(nombre, None, None)
+             registro = programa.registrarSoloNombre()
+
              if registro[0] >= 1:
                  guardados += 1
-                 print(f"Programa {nombre} guardado en {centro[1]}.")
+                 print(f"Programa {nombre} guardado.")
              else:
                  print("No se pudo guardar ese programa (revisa que no este repetido).")
 
@@ -168,7 +164,7 @@ class Acciones:
                  centroActual = p[2]
 
              numero += 1
-             print(f"  {numero} - {p[0]} ({p[1]})")
+             print(f"  {numero} - {p[0]} ({p[1] or 'sin modalidad'})")
 
      def mostrarProgramas(self, usuario):
         programa = modelo.Programa('', '', usuario[4])
@@ -202,3 +198,18 @@ class Acciones:
                 print(f"{i} - {p[1]}: SI tiene registro calificado (No. {p[2]})")
             else:
                 print(f"{i} - {p[1]}: NO tiene registro calificado")
+
+     def tomarPrograma(self, usuario):
+      programa = modelo.Programa('', '', usuario[4])
+      lista = programa.listarSinCentro() 
+      if not lista:
+          print("\nNo hay programas pendientes por asignar a un centro.")
+          return 
+      elegido = self.elegir("Programas del catalogo nacional disponibles para tu centro:", lista)
+      modalidad = self.elegir("Modalidad:", [(1, "Presencial"), (2, "Virtual"), (3, "A distancia")])[1] 
+      if programa.tomarPrograma(elegido[0], modalidad) >= 1:
+          print(f"\nListo, {elegido[1]} quedo en tu centro con modalidad {modalidad}.")
+      else:
+          print("\nNo se pudo asignar el programa!!")
+
+        
